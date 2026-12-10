@@ -2,9 +2,9 @@
 Contributors: chetanupare
 Tags: relationships, content, posts, users, ai
 Requires at least: 5.0
-Tested up to: 7.1
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Donate link: https://buymeacoffee.com/chetanupare
@@ -144,21 +144,12 @@ Link products to accessories, guides, or related items. Syncs with WooCommerce u
 
 === Why Choose This Over ACF or JetEngine? ===
 
-| Feature | Native Content Relationships | ACF Pro | JetEngine | MB Relationships |
-|---|---|---|---|---|
-| AI-powered suggestions | Yes | No | No | No |
-| AI auto-link on publish | Yes | No | No | No |
-| Visual relationship graph | Yes | No | No | No |
-| Analytics dashboard | Yes | No | No | No |
-| Bulk relationship manager | Yes | Yes | No | No |
-| Carousel template | Yes | No | No | No |
-| Visual drag-and-drop | Yes | Yes | Yes | No |
-| Post-to-user relationships | Yes | No | Yes | Yes |
-| Post-to-term relationships | Yes | No | Yes | Yes |
-| Custom database table | Yes | No | Yes | Yes |
-| No plugin dependency | Yes | No | No | Yes |
-| Gutenberg live preview | Yes | No | No | No |
-| Free version | Yes | Yes | No | Yes |
+* **Dedicated Indexed Database Table:** Uses a custom composite-indexed table (`type_lookup`) instead of slow `post_meta` queries (ACF stores relationships in `post_meta`; JetEngine and MB Relationships use custom tables).
+* **AI-Powered Suggestions & Auto-Link:** Built-in relationship suggestions and optional auto-link on publish (not included in ACF Pro, JetEngine, or MB Relationships).
+* **Visual Graph & Analytics Dashboard:** Interactive force-directed relationship graph, orphaned content report, and usage analytics out of the box (not included in ACF Pro, JetEngine, or MB Relationships).
+* **Posts, Users & Terms Support:** Connect posts to posts, users, and taxonomy terms with one-way or bidirectional sync (ACF focuses on post/user fields; JetEngine and MB Relationships also support multiple object types).
+* **Gutenberg Live Preview & Carousel:** Dedicated Gutenberg block with live preview, Elementor dynamic tags, and autoplay carousel template included.
+* **Zero Heavy Suite Lock-In & Free Core:** Standalone, lightweight plugin with no paid page-builder or suite dependency required (unlike JetEngine or ACF Pro-only features).
 
 === Performance ===
 
@@ -261,9 +252,6 @@ When enabled, the plugin analyzes each new post on publish and automatically cre
 2. Relationship overview  
 
 == Changelog ==
-
-= 1.4.2 =
-* WordPress 7.1.0 compatibility: Updated Tested up to 7.1.0
 
 = 1.4.1 =
 * Feature: Relationship constraints — define which content type combinations are allowed
