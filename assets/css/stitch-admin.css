@@ -53,6 +53,9 @@
   --nc-surface-high: var(--nc-surface-muted);
   --nc-surface-highest: #e2e8f0;
   --nc-surface-variant: var(--nc-surface-muted);
+  --nc-surface-container: var(--nc-surface-hover);
+  --nc-secondary-container: var(--nc-primary-subtle);
+  --nc-on-secondary-container: var(--nc-primary);
   
   --nc-on-surface: var(--nc-text);
   --nc-on-surface-variant: var(--nc-text-muted);
@@ -770,19 +773,10 @@ body.nc-stitch #wpcontent::after {
 }
 
 .nc-settings-nav-item.active {
-  background: var(--nc-surface-low);
+  background: var(--nc-primary-subtle);
   color: var(--nc-primary);
-}
-
-.nc-settings-nav-item.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--nc-primary);
-  border-radius: 0 3px 3px 0;
+  font-weight: 600;
+  border-radius: var(--nc-radius-md);
 }
 
 .nc-settings-content {
@@ -1420,4 +1414,116 @@ a:focus-visible {
 #adminmenu li.nc-settings-sub-show a:hover,
 #adminmenu li.nc-settings-sub-show.current a {
   color: #fff !important;
+}
+
+/* ===== ACCESSIBILITY, MONO SLUGS, AUTOCOMPLETE & MOBILE ===== */
+.nc-toggle input:focus-visible + .nc-toggle-slider,
+.nc-cardinality-option input:focus-visible + .nc-cardinality-card,
+.nc-cardinality-option:has(input:focus-visible),
+.nc-btn:focus-visible,
+.nc-btn-icon:focus-visible {
+  outline: 2px solid var(--nc-primary);
+  outline-offset: 2px;
+}
+
+.nc-badge-mono,
+.nc-font-mono {
+  font-family: var(--nc-font-mono);
+  text-transform: none;
+}
+
+.nc-form-error {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--nc-radius-md);
+  background: var(--nc-danger-bg);
+  color: var(--nc-on-error-container);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nc-autocomplete-wrap {
+  position: relative;
+}
+
+.nc-autocomplete-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin-top: 4px;
+  background: var(--nc-surface);
+  border: 1px solid var(--nc-border);
+  border-radius: var(--nc-radius-md);
+  box-shadow: var(--nc-shadow-md);
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.nc-autocomplete-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  color: var(--nc-text);
+  cursor: pointer;
+}
+
+.nc-autocomplete-item:hover,
+.nc-autocomplete-item:focus-visible {
+  background: var(--nc-primary-subtle);
+  color: var(--nc-primary);
+}
+
+.nc-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100001;
+  padding: 10px 16px;
+  border-radius: var(--nc-radius-lg);
+  background: var(--nc-inverse-surface);
+  color: var(--nc-text-inverse);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--nc-shadow-lg);
+}
+
+.nc-toast-error {
+  background: var(--nc-danger);
+}
+
+.nc-tools-group-title {
+  margin: 24px 0 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nc-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 782px) {
+  .nc-topbar {
+    top: 46px;
+  }
+  .nc-btn,
+  .nc-btn-icon {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+
+@media (pointer: coarse) {
+  .nc-btn,
+  .nc-btn-icon {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

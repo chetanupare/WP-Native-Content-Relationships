@@ -49,18 +49,61 @@
       // Relationship Types: modal submit
       $(document).on('click', '#nc-type-modal-submit', this.handleTypeSubmit);
 
-      // Relationships: edit button
+      // Relationships: edit & delete
       $(document).on('click', '.nc-edit-relation-btn', this.handleRelationEdit);
-
-      // Relationships: delete button
       $(document).on('click', '.nc-delete-relation-btn', this.handleRelationDelete);
+
+      // Relationships: Add Connection modal search & submit
+      this.initRelationModal();
+
+      // Relationships: Bulk actions
+      $(document).on('click', '#nc-bulk-apply-btn', this.handleBulkApply);
+
+      // Relationship Types: search & status filter
+      $(document).on('input', '#nc-types-search', this.filterTypesTable);
+      $(document).on('change', '#nc-types-status-filter', this.filterTypesTable);
+
+      // Uninstall wipe confirmation
+      $(document).on('change', '#nc_remove_data_on_uninstall', function () {
+        if ($(this).is(':checked') && !window.confirm('Enabling this will erase all custom tables and relationships when the plugin is deleted. Continue?')) {
+          $(this).prop('checked', false);
+        }
+      });
+
+      // Escape key closes open modal
+      $(document).on('keydown', function (e) {
+        if (e.key === 'Escape') {
+          var $open = $('.nc-modal-overlay.open').last();
+          if ($open.length) {
+            NCStitch.closeModalEl($open);
+          }
+        }
+      });
 
       // Close dropdowns on outside click
       $(document).on('click', function (e) {
-        if (!$(e.target).closest('.nc-dropdown').length) {
+        if (!$(e.target).closest('.nc-dropdown, .nc-autocomplete-wrap').length) {
           $('.nc-dropdown-menu').hide();
+          $('.nc-autocomplete-list').addClass('nc-hidden');
         }
       });
+    },
+
+    showToast: function (msg, isError) {
+      $('.nc-toast').remove();
+      var $t = $('<div class="nc-toast" role="status"></div>').text(msg);
+      if (isError) $t.addClass('nc-toast-error');
+      $('body').append($t);
+      setTimeout(function () { $t.fadeOut(200, function () { $(this).remove(); }); }, 3200);
+    },
+
+    showModalError: function ($modal, msg) {
+      var $err = $modal.find('.nc-form-error');
+      if (msg) {
+        $err.text(msg).removeClass('nc-hidden');
+      } else {
+        $err.text('').addClass('nc-hidden');
+      }
     },
 
     // ===== Tab Switching =====
@@ -86,23 +129,39 @@
       $item.closest('.nc-settings-nav-inner').find('.nc-settings-nav-item').removeClass('active');
       $item.addClass('active');
 
-      // Show/hide settings sections
-      $('.nc-settings-section').addClass('nc-hidden');
-      $('#nc-section-' + target).removeClass('nc-hidden');
+      if (target === 'all') {
+        $('.nc-settings-section').removeClass('nc-hidden');
+      } else {
+        $('.nc-settings-section').addClass('nc-hidden');
+        $('#nc-section-' + target).removeClass('nc-hidden');
+      }
     },
 
     // ===== Modal =====
     openModal: function (e) {
       e.preventDefault();
       var modalId = $(this).data('modal');
-      $('#' + modalId).addClass('open');
+      var $modal = $('#' + modalId);
+      NCStitch._lastFocused = document.activeElement;
+      NCStitch.showModalError($modal, '');
+      $modal.addClass('open');
       $('body').css('overflow', 'hidden');
+      setTimeout(function () {
+        $modal.find('input:visible, select:visible, button:visible').first().trigger('focus');
+      }, 20);
+    },
+
+    closeModalEl: function ($modal) {
+      $modal.removeClass('open');
+      $('body').css('overflow', '');
+      if (NCStitch._lastFocused && typeof NCStitch._lastFocused.focus === 'function') {
+        NCStitch._lastFocused.focus();
+      }
     },
 
     closeModal: function (e) {
       e.preventDefault();
-      $(this).closest('.nc-modal-overlay').removeClass('open');
-      $('body').css('overflow', '');
+      NCStitch.closeModalEl($(this).closest('.nc-modal-overlay'));
     },
 
     // ===== Dropdown =====
@@ -179,6 +238,19 @@
       }
     },
 
+    // ===== Relationship Types: Filter =====
+    filterTypesTable: function () {
+      var q = $.trim($('#nc-types-search').val() || '').toLowerCase();
+      var st = $('#nc-types-status-filter').val() || 'all';
+      $('.nc-table tbody tr[data-slug]').each(function () {
+        var $r = $(this);
+        var txt = $r.text().toLowerCase();
+        var rst = $r.data('status') || 'active';
+        var show = (!q || txt.indexOf(q) !== -1) && (st === 'all' || rst === st);
+        $r.toggle(show);
+      });
+    },
+
     // ===== Relationship Types: Edit =====
     handleTypeEdit: function (e) {
       e.preventDefault();
@@ -186,44 +258,26 @@
       var $btn = $(this);
       var slug = $btn.data('slug');
       var label = $btn.data('label');
+      var card = $btn.data('cardinality') || 'one-to-many';
       var bidirectional = $btn.data('bidirectional');
-      var fromType = $btn.data('from');
-      var toType = $btn.data('to');
+      var fromType = $btn.data('from') || 'post';
+      var toType = $btn.data('to') || 'post';
       var isBuiltin = $btn.data('builtin');
 
-      // Populate the modal fields.
       var $modal = $('#nc-type-modal');
-      $modal.find('input[placeholder*="Post Authors"]').val(label);
-      $modal.find('input[placeholder*="post_authors"]').val(slug);
-      if (isBuiltin) {
-        $modal.find('input[placeholder*="post_authors"]').prop('readonly', true);
-      } else {
-        $modal.find('input[placeholder*="post_authors"]').prop('readonly', false);
-      }
+      NCStitch.showModalError($modal, '');
+      $('#nc_type_label').val(label);
+      $('#nc_type_slug').val(slug).prop('readonly', !!isBuiltin);
+      $modal.find('input[name="nc_cardinality"][value="' + card + '"]').prop('checked', true);
+      $('#nc_toggle_bidir').prop('checked', !!bidirectional);
+      $('#nc_type_from').val(fromType);
+      $('#nc_type_to').val(toType);
 
-      // Set cardinality.
-      $modal.find('input[name="nc_cardinality"][value="one-to-many"]').prop('checked', true);
-
-      // Set bidirectional toggle.
-      $modal.find('#nc_toggle_bidir').prop('checked', !!bidirectional);
-
-      // Set source/target selects.
-      $modal.find('select').each(function() {
-        var $sel = $(this);
-        $sel.find('option').each(function() {
-          var optText = $(this).text().trim().toLowerCase();
-          if (optText === fromType || optText === fromType + 's') {
-            $sel.val($(this).val());
-          }
-        });
-      });
-
-      // Mark as edit mode.
       $modal.data('edit-mode', true).data('edit-slug', slug);
       $('#nc-type-modal-submit-text').text('Update Type');
-      $modal.find('.nc-modal-header h2').text('Edit Relationship Type');
+      $('#nc-type-modal-title').text('Edit Relationship Type');
 
-      // Open modal.
+      NCStitch._lastFocused = document.activeElement;
       $modal.addClass('open');
       $('body').css('overflow', 'hidden');
     },
@@ -233,26 +287,31 @@
       e.preventDefault();
       var $modal = $('#nc-type-modal');
       var isEdit = $modal.data('edit-mode');
-      var slug = isEdit ? $modal.data('edit-slug') : '';
-      var $labelInput = $modal.find('input[placeholder*="Post Authors"]');
-      var $slugInput = $modal.find('input[placeholder*="post_authors"]');
-      var label = $.trim($labelInput.val());
-
-      if (!isEdit) {
-        slug = $.trim($slugInput.val());
-      }
+      var slug = isEdit ? $modal.data('edit-slug') : $.trim($('#nc_type_slug').val());
+      var label = $.trim($('#nc_type_label').val());
 
       if (!label) {
-        alert('Label is required.');
+        NCStitch.showModalError($modal, 'Label is required.');
+        $('#nc_type_label').trigger('focus');
         return;
       }
       if (!slug) {
-        alert('Slug is required.');
+        slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        $('#nc_type_slug').val(slug);
+      }
+      if (!slug) {
+        NCStitch.showModalError($modal, 'Slug is required.');
         return;
       }
 
-      var bidirectional = $modal.find('#nc_toggle_bidir').is(':checked') ? 1 : 0;
-      var sortable = $modal.find('#nc_toggle_sort').is(':checked') ? 1 : 0;
+      NCStitch.showModalError($modal, '');
+      var fromType = $('#nc_type_from').val() || 'post';
+      var toType = $('#nc_type_to').val() || 'post';
+      var cardinality = $modal.find('input[name="nc_cardinality"]:checked').val() || 'one-to-many';
+      var bidirectional = $('#nc_toggle_bidir').is(':checked') ? 1 : 0;
+      var sortable = $('#nc_toggle_sort').is(':checked') ? 1 : 0;
+      var showRest = $('#nc_toggle_rest').is(':checked') ? 1 : 0;
+      var enableMeta = $('#nc_toggle_meta').is(':checked') ? 1 : 0;
 
       var $submit = $('#nc-type-modal-submit');
       $submit.prop('disabled', true).css('opacity', '0.6');
@@ -262,19 +321,140 @@
         nonce: ncStitchData.nonce,
         slug: slug,
         label: label,
+        cardinality: cardinality,
         bidirectional: bidirectional,
-        from_type: 'post',
-        to_type: 'post'
+        sortable: sortable,
+        show_in_rest: showRest,
+        enable_meta: enableMeta,
+        from_type: fromType,
+        to_type: toType
       }, function (resp) {
         $submit.prop('disabled', false).css('opacity', '1');
         if (resp.success) {
           window.location.reload();
         } else {
-          alert(resp.data && resp.data.message ? resp.data.message : 'Error saving type.');
+          NCStitch.showModalError($modal, resp.data && resp.data.message ? resp.data.message : 'Error saving type.');
         }
       }).fail(function () {
         $submit.prop('disabled', false).css('opacity', '1');
-        alert('Network error.');
+        NCStitch.showModalError($modal, 'Network error while saving relationship type.');
+      });
+    },
+
+    // ===== Relationships: Add Connection Modal =====
+    initRelationModal: function () {
+      var $modal = $('#nc-add-relation-modal');
+      if (!$modal.length) return;
+
+      var bindSearch = function ($input, $hiddenId, $list, getKind) {
+        var timer = null;
+        $input.on('input focus', function () {
+          clearTimeout(timer);
+          var q = $.trim($input.val());
+          if (q.length < 1) { $list.addClass('nc-hidden').empty(); return; }
+          timer = setTimeout(function () {
+            $.post(ncStitchData.ajaxUrl, {
+              action: 'naticore_stitch_search_objects',
+              nonce: ncStitchData.nonce,
+              kind: getKind(),
+              search: q
+            }, function (resp) {
+              $list.empty();
+              if (!resp.success || !resp.data || !resp.data.length) {
+                $list.append('<div class="nc-text-xs nc-text-muted" style="padding:8px 12px;">No matches found</div>').removeClass('nc-hidden');
+                return;
+              }
+              resp.data.forEach(function (item) {
+                var $btn = $('<button type="button" class="nc-autocomplete-item"></button>');
+                $btn.append($('<span></span>').text(item.title));
+                $btn.append($('<span class="nc-text-xs nc-text-muted nc-font-mono"></span>').text('#' + item.id));
+                $btn.on('click', function () {
+                  $input.val(item.title + ' (#' + item.id + ')');
+                  $hiddenId.val(item.id);
+                  $list.addClass('nc-hidden').empty();
+                });
+                $list.append($btn);
+              });
+              $list.removeClass('nc-hidden');
+            });
+          }, 220);
+        });
+      };
+
+      bindSearch($('#nc-rel-source-search'), $('#nc-rel-source-id'), $('#nc-rel-source-results'), function () {
+        return $('#nc-rel-type-select option:selected').data('from') || 'post';
+      });
+      bindSearch($('#nc-rel-target-search'), $('#nc-rel-target-id'), $('#nc-rel-target-results'), function () {
+        return $('#nc-rel-type-select option:selected').data('to') || 'post';
+      });
+
+      $('#nc-btn-create-relation').on('click', function (e) {
+        e.preventDefault();
+        var relType = $('#nc-rel-type-select').val();
+        var toType = $('#nc-rel-type-select option:selected').data('to') || 'post';
+        var fromId = $('#nc-rel-source-id').val();
+        var toId = $('#nc-rel-target-id').val();
+        if (!relType || !fromId || !toId) {
+          NCStitch.showModalError($modal, 'Please select a relationship type, source object, and target object.');
+          return;
+        }
+        NCStitch.showModalError($modal, '');
+        var $btn = $(this).prop('disabled', true).css('opacity', '0.6');
+        $.post(ncStitchData.ajaxUrl, {
+          action: 'naticore_stitch_add_relation',
+          nonce: ncStitchData.nonce,
+          relation_type: relType,
+          from_id: fromId,
+          to_id: toId,
+          to_type: toType
+        }, function (resp) {
+          $btn.prop('disabled', false).css('opacity', '1');
+          if (resp.success) {
+            window.location.reload();
+          } else {
+            NCStitch.showModalError($modal, resp.data && resp.data.message ? resp.data.message : 'Could not create connection.');
+          }
+        }).fail(function () {
+          $btn.prop('disabled', false).css('opacity', '1');
+          NCStitch.showModalError($modal, 'Network error while creating connection.');
+        });
+      });
+    },
+
+    // ===== Relationships: Bulk Actions =====
+    handleBulkApply: function (e) {
+      e.preventDefault();
+      var op = $('#nc-bulk-action-select').val();
+      var ids = $('.nc-row-select:checked').map(function () { return $(this).val(); }).get();
+      if (!op || !ids.length) {
+        NCStitch.showToast('Select a bulk action and at least one row.', true);
+        return;
+      }
+      if (op === 'delete' && !window.confirm('Delete ' + ids.length + ' selected relationship(s)?')) {
+        return;
+      }
+      $.post(ncStitchData.ajaxUrl, {
+        action: 'naticore_stitch_bulk_relations',
+        nonce: ncStitchData.nonce,
+        bulk_action: op,
+        ids: ids
+      }, function (resp) {
+        if (!resp.success) {
+          NCStitch.showToast(resp.data && resp.data.message ? resp.data.message : 'Bulk action failed.', true);
+          return;
+        }
+        if (op === 'export' && resp.data && resp.data.rows) {
+          var blob = new Blob([JSON.stringify(resp.data.rows, null, 2)], { type: 'application/json' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'naticore-relations-export.json';
+          a.click();
+          NCStitch.showToast('Exported ' + resp.data.rows.length + ' relationship(s).', false);
+        } else {
+          window.location.reload();
+        }
+      }).fail(function () {
+        NCStitch.showToast('Network error during bulk action.', true);
       });
     },
 
@@ -285,18 +465,16 @@
       var relationId = $btn.data('relation-id');
       if (!relationId) return;
 
-      // For now, navigate to the source post editor where the meta box is available.
-      // A full modal editor would require a separate UI — use the existing meta box.
       $.get(ncStitchData.ajaxUrl, {
         action: 'naticore_get_relation',
         nonce: ncStitchData.nonce,
         relation_id: relationId
       }, function (resp) {
         if (resp.success && resp.data) {
-          var editUrl = '/wp-admin/post.php?post=' + resp.data.from_id + '&action=edit';
-          window.location.href = editUrl;
+          var base = ncStitchData.adminPostUrl || '/wp-admin/post.php';
+          window.location.href = base + '?post=' + encodeURIComponent(resp.data.from_id) + '&action=edit';
         } else {
-          alert(resp.data && resp.data.message ? resp.data.message : 'Could not load relationship.');
+          NCStitch.showToast(resp.data && resp.data.message ? resp.data.message : 'Could not load relationship.', true);
         }
       });
     },
@@ -315,7 +493,7 @@
       if (type) {
         msg = 'Delete the "' + type + '" relationship between #' + fromId + ' and #' + toId + '?';
       }
-      if (!confirm(msg)) return;
+      if (!window.confirm(msg)) return;
 
       $btn.prop('disabled', true).css('opacity', '0.5');
 
@@ -328,24 +506,24 @@
           var $row = $btn.closest('tr');
           $row.fadeOut(300, function () {
             $(this).remove();
-            // Update count if visible.
+            NCStitch.showToast('Relationship deleted.', false);
             var $count = $('.nc-pagination-bar .nc-text-xs');
             if ($count.length) {
               var text = $count.text();
               var match = text.match(/of ([\d,]+)/);
               if (match) {
-                var newTotal = parseInt(match[1].replace(/,/g, ''), 10) - 1;
+                var newTotal = Math.max(0, parseInt(match[1].replace(/,/g, ''), 10) - 1);
                 $count.text(text.replace(/of [\d,]+/, 'of ' + newTotal.toLocaleString()));
               }
             }
           });
         } else {
           $btn.prop('disabled', false).css('opacity', '1');
-          alert(resp.data && resp.data.message ? resp.data.message : 'Error deleting relationship.');
+          NCStitch.showToast(resp.data && resp.data.message ? resp.data.message : 'Error deleting relationship.', true);
         }
       }).fail(function () {
         $btn.prop('disabled', false).css('opacity', '1');
-        alert('Network error.');
+        NCStitch.showToast('Network error while deleting relationship.', true);
       });
     },
 

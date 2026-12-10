@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T20:42:30+05:30",
+  "title": "Design System: Native Content Relationships",
+  "extensions": {
+    "colorMeta": {
+      "wp-blue": {
+        "role": "primary",
+        "displayName": "WP Blue",
+        "canonical": "#2271b1",
+        "tonalRamp": ["#052642", "#0a4b78", "#135e96", "#1d6aa6", "#2271b1", "#4b8ec4", "#90bee3", "#f0f6fc"]
+      },
+      "azure-info": {
+        "role": "secondary",
+        "displayName": "Azure Info",
+        "canonical": "#3b82f6",
+        "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"]
+      },
+      "canvas-slate": {
+        "role": "neutral",
+        "displayName": "Canvas Slate",
+        "canonical": "#f1f5f9",
+        "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f8fafc"]
+      },
+      "emerald-healthy": {
+        "role": "semantic",
+        "displayName": "Emerald Healthy",
+        "canonical": "#10b981",
+        "tonalRamp": ["#022c22", "#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#34d399", "#d1fae5"]
+      },
+      "crimson-error": {
+        "role": "semantic",
+        "displayName": "Crimson Error",
+        "canonical": "#ef4444",
+        "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fee2e2"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Topbar and wizard headings." },
+      "body": { "displayName": "Body", "purpose": "Admin tables, relation rows, and forms." },
+      "label": { "displayName": "Label", "purpose": "Cardinality chips and section labels." },
+      "mono": { "displayName": "Mono", "purpose": "Relationship slugs, object IDs, and CLI/REST queries." }
+    },
+    "shadows": [
+      { "name": "nc-shadow-sm", "value": "0 1px 2px 0 rgba(0, 0, 0, 0.05)", "purpose": "Resting card and button separation." },
+      { "name": "nc-shadow-md", "value": "0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05)", "purpose": "Hover cards and dropdowns." },
+      { "name": "nc-shadow-lg", "value": "0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.02)", "purpose": "Modals and relationship drawers." }
+    ],
+    "motion": [
+      { "name": "hover-fast", "value": "0.15s ease", "purpose": "Button, border, and row hover transitions." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "782px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary WordPress Blue action button for saving relationship types or completing wizard steps.",
+      "html": "<button class=\"ds-btn-primary\">Create Relationship</button>",
+      "css": ".ds-btn-primary { background: #2271b1; color: #ffffff; font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 600; padding: 8px 16px; border: 1px solid #2271b1; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); transition: background 0.15s ease; } .ds-btn-primary:hover { background: #135e96; } .ds-btn-primary:active { background: #0a4b78; } .ds-btn-primary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral white secondary button for cancel, back, or diagnostic actions.",
+      "html": "<button class=\"ds-btn-secondary\">Run Diagnostics</button>",
+      "css": ".ds-btn-secondary { background: #ffffff; color: #0f172a; font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 500; padding: 8px 14px; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); transition: background 0.15s ease, border-color 0.15s ease; } .ds-btn-secondary:hover { background: #f9fafb; border-color: #cbd5e1; }"
+    },
+    {
+      "name": "Relational Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Crisp white container with 1px hairline border for relationship types and metabox panels.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\"><strong>related_products</strong><span class=\"ds-chip\">M:N ↔</span></div><div class=\"ds-card-sub\">Post → Post · Indexed type_lookup</div></div>",
+      "css": ".ds-card { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; font-family: Inter, system-ui, sans-serif; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); } .ds-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-family: ui-monospace, monospace; font-size: 13px; } .ds-card-sub { font-size: 12px; color: #64748b; } .ds-chip { background: #f0f6fc; color: #2271b1; border-radius: 9999px; padding: 2px 8px; font-size: 11px; font-weight: 600; font-family: Inter, sans-serif; }"
+    },
+    {
+      "name": "Relationship Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Standard light form input with WordPress Blue focus state.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"course_lessons\" />",
+      "css": ".ds-input { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; font-size: 13px; font-family: Inter, system-ui, sans-serif; width: 100%; transition: border-color 0.15s ease; } .ds-input:focus { outline: none; border-color: #2271b1; box-shadow: 0 0 0 3px #f0f6fc; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Relational Blueprint",
+    "overview": "Native Content Relationships uses the Nexus Admin light design system (--nc-* tokens in assets/css/stitch-admin.css) to make structured content modeling feel native to WordPress while delivering high-density architectural clarity. Crisp white surfaces sit over cool slate backgrounds with 1px hairline borders, WordPress Blue primary actions, and restrained semantic badges.",
+    "keyCharacteristics": [
+      "Light, WordPress-native surfaces with #2271b1 WordPress Blue primary actions",
+      "Strict 4px grid unit (4px-48px spacing scale) and 13px dense operational body typography",
+      "Crisp 1px hairline borders paired with subtle micro-shadows for structural separation",
+      "Monospaced identifiers for relationship slugs, post IDs, WP-CLI commands, and REST queries"
+    ],
+    "rules": [
+      { "name": "The WordPress Native Rule", "body": "WordPress Blue (#2271b1) is the sole primary interactive hue; semantic greens, ambers, and reds appear only for system health and validation states.", "section": "colors" },
+      { "name": "The Slug-In-Mono Rule", "body": "Relationship type slugs, post/user/term IDs, and CLI/REST snippets always render in monospace so schemas remain unambiguous.", "section": "typography" },
+      { "name": "The Micro-Shadow Rule", "body": "Keep shadow opacity at or below 0.05; borders carry primary structure while shadows provide gentle edge separation.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use --nc-* CSS custom properties on a strict 4px spacing grid across all admin, wizard, and graph views.",
+      "Do keep #wpcontent native WordPress sidebar margins intact while resetting #wpbody-content padding cleanly inside .nc-stitch.",
+      "Do preserve 1px solid #e2e8f0 borders on all light cards so surfaces never bleed into #f1f5f9."
+    ],
+    "donts": [
+      "Don't hardcode un-tokenized colors when an --nc-* variable exists in assets/css/stitch-admin.css.",
+      "Don't mix heavy dark-mode drop shadows onto light Nexus Admin cards.",
+      "Don't omit directionality indicators or cardinality labels on relationship type rows."
+    ]
+  }
+}

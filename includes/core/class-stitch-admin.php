@@ -30,6 +30,9 @@ class NATICORE_Stitch_Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
 		add_filter( 'admin_body_class', array( $this, 'add_admin_body_class' ) );
 		add_action( 'admin_init', array( $this, 'redirect_setup_wizard' ) );
+		add_action( 'wp_ajax_naticore_stitch_search_objects', array( $this, 'ajax_search_objects' ) );
+		add_action( 'wp_ajax_naticore_stitch_add_relation', array( $this, 'ajax_stitch_add_relation' ) );
+		add_action( 'wp_ajax_naticore_stitch_bulk_relations', array( $this, 'ajax_bulk_relations' ) );
 	}
 
 	/**
@@ -96,8 +99,9 @@ class NATICORE_Stitch_Admin {
 		);
 
 		wp_localize_script( 'nc-stitch-admin', 'ncStitchData', array(
-			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-			'nonce'   => wp_create_nonce( 'nc_stitch_nonce' ),
+			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+			'nonce'       => wp_create_nonce( 'nc_stitch_nonce' ),
+			'adminPostUrl' => admin_url( 'post.php' ),
 		) );
 
 		$current_page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
@@ -280,14 +284,25 @@ class NATICORE_Stitch_Admin {
 				<span class="nc-topbar-title"><?php echo esc_html( $title ); ?></span>
 			</div>
 			<div class="nc-topbar-right">
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-types' ) ); ?>"
-				   class="nc-btn nc-btn-primary">
-					<span class="material-symbols-outlined" style="font-size:16px;">add</span>
-					<?php esc_html_e( 'Add New Type', 'native-content-relationships' ); ?>
+				<?php if ( 'naticore-relationships' === $current_page ) : ?>
+					<button type="button" class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-add-relation-modal">
+						<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">add</span>
+						<?php esc_html_e( 'Add Connection', 'native-content-relationships' ); ?>
+					</button>
+				<?php elseif ( 'naticore-types' === $current_page ) : ?>
+					<button type="button" class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-type-modal">
+						<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">add</span>
+						<?php esc_html_e( 'Add New Type', 'native-content-relationships' ); ?>
+					</button>
+				<?php else : ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-setup-wizard' ) ); ?>" class="nc-btn nc-btn-secondary">
+						<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">auto_fix_high</span>
+						<?php esc_html_e( 'Setup Wizard', 'native-content-relationships' ); ?>
+					</a>
+				<?php endif; ?>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-developer' ) ); ?>" class="nc-btn-icon" aria-label="<?php esc_attr_e( 'Developer Documentation & Help', 'native-content-relationships' ); ?>" title="<?php esc_attr_e( 'Developer Docs & Help', 'native-content-relationships' ); ?>">
+					<span class="material-symbols-outlined" aria-hidden="true">help</span>
 				</a>
-				<button class="nc-btn-icon" title="<?php esc_attr_e( 'Help', 'native-content-relationships' ); ?>">
-					<span class="material-symbols-outlined">help</span>
-				</button>
 			</div>
 		</header>
 		<?php
@@ -327,207 +342,48 @@ class NATICORE_Stitch_Admin {
 			</p>
 		</div>
 
-		<div class="nc-grid-12">
-			<!-- Graph -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">account_tree</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Graph Explorer', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Visually explore the connections between your content objects in an interactive graph.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-explorer' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Graph', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
+		<?php
+		$tool_groups = array(
+			__( 'Explore & Analyze', 'native-content-relationships' ) => array(
+				array( 'account_tree', __( 'Graph Explorer', 'native-content-relationships' ), __( 'Visually explore connections across posts, users, and terms.', 'native-content-relationships' ), 'naticore-explorer', __( 'Open Graph', 'native-content-relationships' ) ),
+				array( 'bar_chart', __( 'Analytics & Reports', 'native-content-relationships' ), __( 'View relationship usage, orphaned content, and database health.', 'native-content-relationships' ), 'naticore-reports', __( 'Open Analytics', 'native-content-relationships' ) ),
+			),
+			__( 'Data & Migration', 'native-content-relationships' ) => array(
+				array( 'import_export', __( 'Import & Export', 'native-content-relationships' ), __( 'Migrate relationship types and data between environments safely.', 'native-content-relationships' ), 'naticore-import-export', __( 'Open Import/Export', 'native-content-relationships' ) ),
+				array( 'select_all', __( 'Bulk Connections', 'native-content-relationships' ), __( 'Filter, select, export, or delete relationships in bulk.', 'native-content-relationships' ), 'naticore-relationships', __( 'Manage Connections', 'native-content-relationships' ) ),
+			),
+			__( 'Schema & Developer', 'native-content-relationships' ) => array(
+				array( 'hub', __( 'Relationship Types', 'native-content-relationships' ), __( 'Configure schemas, cardinality, directionality, and constraints.', 'native-content-relationships' ), 'naticore-types', __( 'Manage Types', 'native-content-relationships' ) ),
+				array( 'code', __( 'Developer Tools', 'native-content-relationships' ), __( 'Access REST endpoints, WP-CLI commands, webhooks, and system status.', 'native-content-relationships' ), 'naticore-developer', __( 'Open Developer', 'native-content-relationships' ) ),
+			),
+		);
 
-			<!-- Analytics -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">bar_chart</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Analytics & Reports', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'View reports on relationship usage, orphaned content, and database health.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-reports' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Analytics', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Import & Export -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">import_export</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Import & Export', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Migrate relationship types and data between environments safely.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-import-export' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Import/Export', 'native-content-relationships' ); ?>
-							</a>
+		foreach ( $tool_groups as $group_title => $cards ) :
+			?>
+			<h2 class="nc-tools-group-title"><?php echo esc_html( $group_title ); ?></h2>
+			<div class="nc-grid-12 nc-mb-lg">
+				<?php foreach ( $cards as $card ) : ?>
+					<div class="nc-col-6">
+						<div class="nc-card" style="height:100%;">
+							<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
+								<div class="nc-flex nc-items-center nc-gap-sm">
+									<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);" aria-hidden="true"><?php echo esc_html( $card[0] ); ?></span>
+									<h3 style="margin:0;font-size:15px;font-weight:600;"><?php echo esc_html( $card[1] ); ?></h3>
+								</div>
+								<p class="nc-text-sm nc-text-muted" style="margin:0;"><?php echo esc_html( $card[2] ); ?></p>
+								<div style="margin-top:auto;padding-top:16px;">
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $card[3] ) ); ?>" class="nc-btn nc-btn-secondary">
+										<?php echo esc_html( $card[4] ); ?>
+									</a>
+								</div>
+							</div>
 						</div>
 					</div>
-				</div>
+				<?php endforeach; ?>
 			</div>
-
-			<!-- Developer -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">code</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Developer Tools', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Access APIs, REST endpoints, webhooks, and system status information.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-developer' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Developer', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Expiration -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">timer</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Relationship Expiration', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Manage auto-expiration dates for temporary relationships.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-expiration' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Expiration', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Permissions -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">admin_panel_settings</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Role Permissions', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Configure which user roles can manage or view connections.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-permissions' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Permissions', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Webhooks -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">webhook</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Webhooks', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Trigger external HTTP callbacks on relationship events.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-webhooks' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Webhooks', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Constraints -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">rule</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Constraints', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Configure limits and rules (e.g., max connections) for relationships.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-constraints' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Constraints', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Presets -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">auto_awesome</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Presets', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Pre-defined connection rules for common use cases.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-presets' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Presets', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Bulk Manager -->
-			<div class="nc-col-6">
-				<div class="nc-card" style="height:100%;">
-					<div class="nc-card-body nc-flex nc-flex-col nc-gap-md">
-						<div class="nc-flex nc-items-center nc-gap-sm">
-							<span class="material-symbols-outlined" style="font-size:24px;color:var(--nc-primary);">select_all</span>
-							<h3 style="margin:0;font-size:16px;font-weight:600;"><?php esc_html_e( 'Bulk Manager', 'native-content-relationships' ); ?></h3>
-						</div>
-						<p class="nc-text-sm nc-text-muted" style="margin:0;">
-							<?php esc_html_e( 'Change relationship types or delete multiple connections in bulk.', 'native-content-relationships' ); ?>
-						</p>
-						<div style="margin-top:auto;padding-top:16px;">
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-bulk-manager' ) ); ?>" class="nc-btn nc-btn-secondary">
-								<?php esc_html_e( 'Open Bulk Manager', 'native-content-relationships' ); ?>
-							</a>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
+			<?php
+		endforeach;
+		?>
 		<?php
 		$this->render_wrapper_end();
 	}
@@ -682,7 +538,19 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
 
-		$types = NATICORE_Relation_Types::get_types();
+		$types             = NATICORE_Relation_Types::get_types();
+		$built_in_defaults = array();
+		if ( class_exists( 'NATICORE_Relation_Types' ) ) {
+			try {
+				$ref  = new ReflectionClass( 'NATICORE_Relation_Types' );
+				$prop = $ref->getProperty( 'default_types' );
+				$prop->setAccessible( true );
+				$built_in_defaults = (array) $prop->getValue();
+			} catch ( Exception $e ) {
+				$built_in_defaults = array();
+			}
+		}
+		$public_cpts = get_post_types( array( 'public' => true, '_builtin' => false ), 'objects' );
 		?>
 		<div class="nc-mb-lg">
 			<h1 style="font-size:24px;font-weight:600;line-height:32px;letter-spacing:-0.02em;color:var(--nc-on-surface);margin:0 0 4px 0;">
@@ -698,17 +566,17 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 			<div style="padding:16px;border-bottom:1px solid var(--nc-outline-variant);display:flex;justify-content:space-between;align-items:center;">
 				<div class="nc-flex nc-items-center nc-gap-sm">
 					<div class="nc-search-wrapper" style="width:256px;">
-						<span class="material-symbols-outlined">search</span>
-						<input type="text" class="nc-input" placeholder="<?php esc_attr_e( 'Search relationship types...', 'native-content-relationships' ); ?>">
+						<span class="material-symbols-outlined" aria-hidden="true">search</span>
+						<input type="text" id="nc-types-search" class="nc-input" aria-label="<?php esc_attr_e( 'Search relationship types', 'native-content-relationships' ); ?>" placeholder="<?php esc_attr_e( 'Search relationship types...', 'native-content-relationships' ); ?>">
 					</div>
-					<select class="nc-select">
-						<option><?php esc_html_e( 'All Statuses', 'native-content-relationships' ); ?></option>
-						<option><?php esc_html_e( 'Active', 'native-content-relationships' ); ?></option>
-						<option><?php esc_html_e( 'Draft', 'native-content-relationships' ); ?></option>
+					<select class="nc-select" id="nc-types-status-filter" aria-label="<?php esc_attr_e( 'Filter types by status', 'native-content-relationships' ); ?>">
+						<option value="all"><?php esc_html_e( 'All Statuses', 'native-content-relationships' ); ?></option>
+						<option value="active"><?php esc_html_e( 'Active', 'native-content-relationships' ); ?></option>
+						<option value="draft"><?php esc_html_e( 'Draft', 'native-content-relationships' ); ?></option>
 					</select>
 				</div>
-				<button class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-type-modal">
-					<span class="material-symbols-outlined" style="font-size:16px;">add</span>
+				<button type="button" class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-type-modal">
+					<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">add</span>
 					<?php esc_html_e( 'New Type', 'native-content-relationships' ); ?>
 				</button>
 			</div>
@@ -741,27 +609,27 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 							$bidir      = ! empty( $type['bidirectional'] );
 							$is_builtin = isset( $built_in_defaults[ $slug ] );
 						?>
-							<tr data-slug="<?php echo esc_attr( $slug ); ?>">
+							<tr data-slug="<?php echo esc_attr( $slug ); ?>" data-status="<?php echo $active ? 'active' : 'draft'; ?>">
 								<td>
 									<div>
 										<div style="font-weight:600;"><?php echo esc_html( $label ); ?></div>
-										<div style="font-size:11px;color:var(--nc-on-surface-variant);font-family:monospace;"><?php echo esc_html( $slug ); ?></div>
+										<div class="nc-font-mono" style="font-size:11px;color:var(--nc-on-surface-variant);"><?php echo esc_html( $slug ); ?></div>
 									</div>
 								</td>
 								<td>
 									<div class="nc-flex nc-items-center nc-gap-sm">
-										<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-tertiary);">description</span>
-										<span><?php echo esc_html( ucwords( $source ) ); ?></span>
+										<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-tertiary);" aria-hidden="true">description</span>
+										<span class="nc-font-mono" style="font-size:12px;"><?php echo esc_html( $source ); ?></span>
 									</div>
 								</td>
 								<td>
 									<div class="nc-flex nc-items-center nc-gap-sm">
-										<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-tertiary);">description</span>
-										<span><?php echo esc_html( ucwords( $target ) ); ?></span>
+										<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-tertiary);" aria-hidden="true">description</span>
+										<span class="nc-font-mono" style="font-size:12px;"><?php echo esc_html( $target ); ?></span>
 									</div>
 								</td>
 								<td>
-									<span class="nc-badge nc-badge-type"><?php echo esc_html( ucwords( str_replace( '-', ' ', $card ) ) ); ?></span>
+									<span class="nc-badge nc-badge-type nc-badge-mono"><?php echo esc_html( $card ); ?></span>
 								</td>
 								<td>
 									<span class="nc-badge <?php echo $active ? 'nc-badge-active' : 'nc-badge-draft'; ?>">
@@ -769,15 +637,17 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 									</span>
 								</td>
 								<td style="text-align:right;">
-									<button class="nc-btn-icon nc-edit-type-btn"
+									<button type="button" class="nc-btn-icon nc-edit-type-btn"
+										aria-label="<?php echo esc_attr( sprintf( __( 'Edit %s', 'native-content-relationships' ), $label ) ); ?>"
 										title="<?php esc_attr_e( 'Edit', 'native-content-relationships' ); ?>"
 										data-slug="<?php echo esc_attr( $slug ); ?>"
 										data-label="<?php echo esc_attr( $label ); ?>"
+										data-cardinality="<?php echo esc_attr( $card ); ?>"
 										data-bidirectional="<?php echo $bidir ? '1' : '0'; ?>"
 										data-from="<?php echo esc_attr( $source ); ?>"
 										data-to="<?php echo esc_attr( $target ); ?>"
 										data-builtin="<?php echo $is_builtin ? '1' : '0'; ?>">
-										<span class="material-symbols-outlined">edit</span>
+										<span class="material-symbols-outlined" aria-hidden="true">edit</span>
 									</button>
 								</td>
 							</tr>
@@ -785,33 +655,33 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 					<?php endif; ?>
 				</tbody>
 			</table>
-			</div>
 		</div>
 
 		<!-- Create Type Modal -->
-		<div class="nc-modal-overlay" id="nc-type-modal">
+		<div class="nc-modal-overlay" id="nc-type-modal" role="dialog" aria-modal="true" aria-labelledby="nc-type-modal-title">
 			<div class="nc-modal">
 				<div class="nc-modal-header">
 					<div>
-						<h2 style="font-size:18px;font-weight:600;margin:0;"><?php esc_html_e( 'Create Relationship Type', 'native-content-relationships' ); ?></h2>
+						<h2 id="nc-type-modal-title" style="font-size:18px;font-weight:600;margin:0;"><?php esc_html_e( 'Create Relationship Type', 'native-content-relationships' ); ?></h2>
 						<p class="nc-text-sm nc-text-muted" style="margin:4px 0 0 0;">
 							<?php esc_html_e( 'Define a new architectural connection between two object types.', 'native-content-relationships' ); ?>
 						</p>
 					</div>
-					<button class="nc-modal-close"><span class="material-symbols-outlined">close</span></button>
+					<button type="button" class="nc-modal-close" aria-label="<?php esc_attr_e( 'Close modal', 'native-content-relationships' ); ?>"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
 				</div>
 				<div class="nc-modal-body">
+					<div class="nc-form-error nc-hidden" id="nc-type-modal-error" role="alert"></div>
 					<!-- Section 1: Basic Info -->
 					<div class="nc-section-number"><?php esc_html_e( '1. Basic Information', 'native-content-relationships' ); ?></div>
 					<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
 						<div class="nc-form-group">
-							<label class="nc-form-label"><?php esc_html_e( 'Relationship Label', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
-							<input type="text" class="nc-input" placeholder="<?php esc_attr_e( 'e.g., Post Authors', 'native-content-relationships' ); ?>" style="height:40px;">
+							<label class="nc-form-label" for="nc_type_label"><?php esc_html_e( 'Relationship Label', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
+							<input type="text" id="nc_type_label" class="nc-input" placeholder="<?php esc_attr_e( 'e.g., Post Authors', 'native-content-relationships' ); ?>" style="height:40px;">
 							<p class="nc-form-help"><?php esc_html_e( 'Human-readable name for the UI.', 'native-content-relationships' ); ?></p>
 						</div>
 						<div class="nc-form-group">
-							<label class="nc-form-label"><?php esc_html_e( 'Relationship Slug', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
-							<input type="text" class="nc-input nc-font-mono" placeholder="<?php esc_attr_e( 'e.g., post_authors', 'native-content-relationships' ); ?>" style="height:40px;">
+							<label class="nc-form-label" for="nc_type_slug"><?php esc_html_e( 'Relationship Slug', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
+							<input type="text" id="nc_type_slug" class="nc-input nc-font-mono" placeholder="<?php esc_attr_e( 'e.g., post_authors', 'native-content-relationships' ); ?>" style="height:40px;">
 							<p class="nc-form-help"><?php esc_html_e( 'Unique identifier. Auto-generated if left blank.', 'native-content-relationships' ); ?></p>
 						</div>
 					</div>
@@ -822,27 +692,39 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 					<div class="nc-section-number"><?php esc_html_e( '2. Connection Endpoints', 'native-content-relationships' ); ?></div>
 					<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px;">
 						<div style="border:1px solid var(--nc-outline-variant);border-radius:8px;padding:16px;">
-							<label class="nc-form-label"><?php esc_html_e( 'Source Object Type', 'native-content-relationships' ); ?></label>
-							<select class="nc-select" style="width:100%;height:40px;">
-								<option><?php esc_html_e( 'Select Source...', 'native-content-relationships' ); ?></option>
+							<label class="nc-form-label" for="nc_type_from"><?php esc_html_e( 'Source Object Type', 'native-content-relationships' ); ?></label>
+							<select class="nc-select" id="nc_type_from" style="width:100%;height:40px;">
 								<optgroup label="<?php esc_attr_e( 'Core Objects', 'native-content-relationships' ); ?>">
-									<option>Posts</option>
-									<option>Pages</option>
-									<option>Users</option>
-									<option>Media</option>
+									<option value="post"><?php esc_html_e( 'Posts (post)', 'native-content-relationships' ); ?></option>
+									<option value="page"><?php esc_html_e( 'Pages (page)', 'native-content-relationships' ); ?></option>
+									<option value="user"><?php esc_html_e( 'Users (user)', 'native-content-relationships' ); ?></option>
+									<option value="term"><?php esc_html_e( 'Terms (term)', 'native-content-relationships' ); ?></option>
 								</optgroup>
+								<?php if ( ! empty( $public_cpts ) ) : ?>
+									<optgroup label="<?php esc_attr_e( 'Custom Post Types', 'native-content-relationships' ); ?>">
+										<?php foreach ( $public_cpts as $cpt ) : ?>
+											<option value="<?php echo esc_attr( $cpt->name ); ?>"><?php echo esc_html( $cpt->labels->name . ' (' . $cpt->name . ')' ); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+								<?php endif; ?>
 							</select>
 						</div>
 						<div style="border:1px solid var(--nc-outline-variant);border-radius:8px;padding:16px;">
-							<label class="nc-form-label"><?php esc_html_e( 'Target Object Type', 'native-content-relationships' ); ?></label>
-							<select class="nc-select" style="width:100%;height:40px;">
-								<option><?php esc_html_e( 'Select Target...', 'native-content-relationships' ); ?></option>
+							<label class="nc-form-label" for="nc_type_to"><?php esc_html_e( 'Target Object Type', 'native-content-relationships' ); ?></label>
+							<select class="nc-select" id="nc_type_to" style="width:100%;height:40px;">
 								<optgroup label="<?php esc_attr_e( 'Core Objects', 'native-content-relationships' ); ?>">
-									<option>Posts</option>
-									<option>Pages</option>
-									<option>Users</option>
-									<option>Media</option>
+									<option value="post"><?php esc_html_e( 'Posts (post)', 'native-content-relationships' ); ?></option>
+									<option value="page"><?php esc_html_e( 'Pages (page)', 'native-content-relationships' ); ?></option>
+									<option value="user"><?php esc_html_e( 'Users (user)', 'native-content-relationships' ); ?></option>
+									<option value="term"><?php esc_html_e( 'Terms (term)', 'native-content-relationships' ); ?></option>
 								</optgroup>
+								<?php if ( ! empty( $public_cpts ) ) : ?>
+									<optgroup label="<?php esc_attr_e( 'Custom Post Types', 'native-content-relationships' ); ?>">
+										<?php foreach ( $public_cpts as $cpt ) : ?>
+											<option value="<?php echo esc_attr( $cpt->name ); ?>"><?php echo esc_html( $cpt->labels->name . ' (' . $cpt->name . ')' ); ?></option>
+										<?php endforeach; ?>
+									</optgroup>
+								<?php endif; ?>
 							</select>
 						</div>
 					</div>
@@ -855,7 +737,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 						<div class="nc-cardinality-option">
 							<input type="radio" name="nc_cardinality" id="nc_card_11" value="one-to-one">
 							<label for="nc_card_11">
-								<span class="material-symbols-outlined">commit</span>
+								<span class="material-symbols-outlined" aria-hidden="true">commit</span>
 								<span style="font-weight:600;font-size:12px;"><?php esc_html_e( 'One to One', 'native-content-relationships' ); ?></span>
 								<span style="font-size:11px;color:var(--nc-on-surface-variant);margin-top:4px;"><?php esc_html_e( '1 Source : 1 Target', 'native-content-relationships' ); ?></span>
 							</label>
@@ -863,7 +745,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 						<div class="nc-cardinality-option">
 							<input type="radio" name="nc_cardinality" id="nc_card_1n" value="one-to-many" checked>
 							<label for="nc_card_1n">
-								<span class="material-symbols-outlined">account_tree</span>
+								<span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
 								<span style="font-weight:600;font-size:12px;"><?php esc_html_e( 'One to Many', 'native-content-relationships' ); ?></span>
 								<span style="font-size:11px;color:var(--nc-on-surface-variant);margin-top:4px;"><?php esc_html_e( '1 Source : Multiple Targets', 'native-content-relationships' ); ?></span>
 							</label>
@@ -871,7 +753,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 						<div class="nc-cardinality-option">
 							<input type="radio" name="nc_cardinality" id="nc_card_nn" value="many-to-many">
 							<label for="nc_card_nn">
-								<span class="material-symbols-outlined">hub</span>
+								<span class="material-symbols-outlined" aria-hidden="true">hub</span>
 								<span style="font-weight:600;font-size:12px;"><?php esc_html_e( 'Many to Many', 'native-content-relationships' ); ?></span>
 								<span style="font-size:11px;color:var(--nc-on-surface-variant);margin-top:4px;"><?php esc_html_e( 'Multiple : Multiple', 'native-content-relationships' ); ?></span>
 							</label>
@@ -893,11 +775,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 						foreach ( $toggles as $i => $toggle ) : ?>
 							<div style="padding:16px;display:flex;justify-content:space-between;align-items:center;<?php echo $i > 0 ? 'border-top:1px solid rgba(0,0,0,0.04);' : ''; ?>">
 								<div>
-									<div style="font-weight:600;font-size:12px;"><?php echo esc_html( $toggle['label'] ); ?></div>
+									<label for="<?php echo esc_attr( $toggle['id'] ); ?>" style="font-weight:600;font-size:12px;cursor:pointer;"><?php echo esc_html( $toggle['label'] ); ?></label>
 									<p style="font-size:12px;color:var(--nc-on-surface-variant);margin:2px 0 0 0;"><?php echo esc_html( $toggle['desc'] ); ?></p>
 								</div>
 								<label class="nc-toggle">
-									<input type="checkbox" <?php checked( $toggle['checked'] ); ?>>
+									<input type="checkbox" id="<?php echo esc_attr( $toggle['id'] ); ?>" <?php checked( $toggle['checked'] ); ?>>
 									<span class="nc-toggle-slider"></span>
 								</label>
 							</div>
@@ -905,9 +787,9 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 					</div>
 				</div>
 				<div class="nc-modal-footer">
-					<button class="nc-btn nc-btn-secondary nc-modal-close"><?php esc_html_e( 'Cancel', 'native-content-relationships' ); ?></button>
-					<button class="nc-btn nc-btn-primary" id="nc-type-modal-submit">
-						<span class="material-symbols-outlined" style="font-size:16px;">add</span>
+					<button type="button" class="nc-btn nc-btn-secondary nc-modal-close"><?php esc_html_e( 'Cancel', 'native-content-relationships' ); ?></button>
+					<button type="button" class="nc-btn nc-btn-primary" id="nc-type-modal-submit">
+						<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">add</span>
 						<span id="nc-type-modal-submit-text"><?php esc_html_e( 'Create Type', 'native-content-relationships' ); ?></span>
 					</button>
 				</div>
@@ -915,6 +797,45 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		</div>
 		<?php
 		$this->render_wrapper_end();
+	}
+
+	/**
+	 * Resolve display title, edit link, and icon for post, user, or term objects.
+	 *
+	 * @param int    $object_id Object ID.
+	 * @param string $kind      Object kind ('post', 'user', 'term', or CPT).
+	 * @return array
+	 */
+	private function resolve_object_meta( int $object_id, string $kind ): array {
+		if ( $object_id <= 0 ) {
+			return array(
+				'title' => __( '(unknown)', 'native-content-relationships' ),
+				'url'   => '',
+				'icon'  => 'help_outline',
+			);
+		}
+		if ( 'user' === $kind ) {
+			$u = get_userdata( $object_id );
+			return array(
+				'title' => $u ? $u->display_name : __( '(deleted user)', 'native-content-relationships' ),
+				'url'   => $u ? (string) get_edit_user_link( $object_id ) : '',
+				'icon'  => 'person',
+			);
+		}
+		if ( 'term' === $kind ) {
+			$t = get_term( $object_id );
+			return array(
+				'title' => ( $t && ! is_wp_error( $t ) ) ? $t->name : __( '(deleted term)', 'native-content-relationships' ),
+				'url'   => ( $t && ! is_wp_error( $t ) ) ? (string) get_edit_term_link( $object_id, $t->taxonomy ) : '',
+				'icon'  => 'label',
+			);
+		}
+		$p = get_post( $object_id );
+		return array(
+			'title' => $p ? ( '' !== $p->post_title ? $p->post_title : '#' . $object_id ) : __( '(deleted)', 'native-content-relationships' ),
+			'url'   => $p ? (string) get_edit_post_link( $object_id ) : '',
+			'icon'  => 'description',
+		);
 	}
 
 	// =====================================================================
@@ -925,45 +846,66 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_start( $page );
 
 		global $wpdb;
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations" );
-		$per_page   = 20;
-		$current_p  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-		$offset     = ( $current_p - 1 ) * $per_page;
-		$results = $wpdb->get_results(
+		$types       = NATICORE_Relation_Types::get_types();
+		$search_q    = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$filter_type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '';
+		$orderby     = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'date';
+
+		$where  = array( '1=1' );
+		$params = array();
+		if ( '' !== $filter_type ) {
+			$where[]  = 'r.type = %s';
+			$params[] = $filter_type;
+		}
+		if ( '' !== $search_q ) {
+			$like     = '%' . $wpdb->esc_like( $search_q ) . '%';
+			$where[]  = '(r.type LIKE %s OR CAST(r.from_id AS CHAR) LIKE %s OR CAST(r.to_id AS CHAR) LIKE %s OR p.post_title LIKE %s)';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+		}
+
+		$where_sql = implode( ' AND ', $where );
+		$order_sql = 'from_id' === $orderby ? 'r.from_id ASC, r.id DESC' : 'r.id DESC';
+		$count_sql = "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations r LEFT JOIN {$wpdb->prefix}posts p ON r.from_id = p.ID WHERE {$where_sql}";
+		$total     = (int) ( ! empty( $params ) ? $wpdb->get_var( $wpdb->prepare( $count_sql, $params ) ) : $wpdb->get_var( $count_sql ) );
+
+		$per_page  = 20;
+		$current_p = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+		$offset    = ( $current_p - 1 ) * $per_page;
+
+		$list_params = array_merge( $params, array( $per_page, $offset ) );
+		$results     = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT r.*, p.post_title as source_title, p.post_type as source_type
-				 FROM {$wpdb->prefix}content_relations r
-				 LEFT JOIN {$wpdb->prefix}posts p ON r.from_id = p.ID
-				 ORDER BY r.id DESC
-				 LIMIT %d OFFSET %d",
-				$per_page,
-				$offset
+				"SELECT r.* FROM {$wpdb->prefix}content_relations r LEFT JOIN {$wpdb->prefix}posts p ON r.from_id = p.ID WHERE {$where_sql} ORDER BY {$order_sql} LIMIT %d OFFSET %d",
+				$list_params
 			),
 			ARRAY_A
 		);
 		?>
 		<!-- Header Actions -->
 		<div class="nc-flex nc-justify-between nc-items-center nc-mb-md">
-			<div class="nc-flex nc-items-center nc-gap-sm">
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="nc-flex nc-items-center nc-gap-sm">
+				<input type="hidden" name="page" value="naticore-relationships">
 				<div class="nc-search-wrapper" style="width:240px;">
-					<span class="material-symbols-outlined">search</span>
-					<input type="text" class="nc-input" placeholder="<?php esc_attr_e( 'Search connections...', 'native-content-relationships' ); ?>">
+					<span class="material-symbols-outlined" aria-hidden="true">search</span>
+					<input type="text" name="s" value="<?php echo esc_attr( $search_q ); ?>" class="nc-input" aria-label="<?php esc_attr_e( 'Search connections', 'native-content-relationships' ); ?>" placeholder="<?php esc_attr_e( 'Search connections...', 'native-content-relationships' ); ?>">
 				</div>
-				<select class="nc-select">
+				<select class="nc-select" name="type" aria-label="<?php esc_attr_e( 'Filter by relationship type', 'native-content-relationships' ); ?>">
 					<option value=""><?php esc_html_e( 'All Types', 'native-content-relationships' ); ?></option>
 					<?php
-					$types = NATICORE_Relation_Types::get_types();
 					foreach ( $types as $slug => $type ) :
 						$label = isset( $type['label'] ) ? $type['label'] : ucwords( str_replace( '_', ' ', $slug ) );
 					?>
-						<option value="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $label ); ?></option>
+						<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $filter_type, $slug ); ?>><?php echo esc_html( $label ); ?></option>
 					<?php endforeach; ?>
 				</select>
-				<button class="nc-btn nc-btn-secondary"><?php esc_html_e( 'Filter', 'native-content-relationships' ); ?></button>
-			</div>
+				<button type="submit" class="nc-btn nc-btn-secondary"><?php esc_html_e( 'Filter', 'native-content-relationships' ); ?></button>
+			</form>
 			<div>
-				<button class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-add-relation-modal">
-					<span class="material-symbols-outlined" style="font-size:16px;">add</span>
+				<button type="button" class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-add-relation-modal">
+					<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">add</span>
 					<?php esc_html_e( 'New Connection', 'native-content-relationships' ); ?>
 				</button>
 			</div>
@@ -972,12 +914,12 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		<div class="nc-table-wrapper">
 			<div style="padding:8px 16px;border-bottom:1px solid var(--nc-outline-variant);display:flex;justify-content:space-between;align-items:center;background:#f6f7f7;">
 				<div class="nc-flex nc-items-center nc-gap-sm">
-					<select class="nc-select">
-						<option><?php esc_html_e( 'Bulk Actions', 'native-content-relationships' ); ?></option>
-						<option><?php esc_html_e( 'Delete', 'native-content-relationships' ); ?></option>
-						<option><?php esc_html_e( 'Export', 'native-content-relationships' ); ?></option>
+					<select class="nc-select" id="nc-bulk-action-select" aria-label="<?php esc_attr_e( 'Bulk Actions', 'native-content-relationships' ); ?>">
+						<option value=""><?php esc_html_e( 'Bulk Actions', 'native-content-relationships' ); ?></option>
+						<option value="delete"><?php esc_html_e( 'Delete Selected', 'native-content-relationships' ); ?></option>
+						<option value="export"><?php esc_html_e( 'Export Selected (JSON)', 'native-content-relationships' ); ?></option>
 					</select>
-					<button class="nc-btn nc-btn-secondary"><?php esc_html_e( 'Apply', 'native-content-relationships' ); ?></button>
+					<button type="button" id="nc-bulk-apply-btn" class="nc-btn nc-btn-secondary"><?php esc_html_e( 'Apply', 'native-content-relationships' ); ?></button>
 					<span class="nc-text-xs nc-text-muted" style="margin-left:12px;">
 						<?php
 						/* translators: %s: total number of items */
@@ -986,10 +928,10 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 					</span>
 				</div>
 				<div class="nc-flex nc-items-center nc-gap-sm">
-					<span class="nc-text-xs nc-text-muted"><?php esc_html_e( 'Sort by:', 'native-content-relationships' ); ?></span>
-					<select class="nc-select">
-						<option><?php esc_html_e( 'Date (Newest)', 'native-content-relationships' ); ?></option>
-						<option><?php esc_html_e( 'Source ID', 'native-content-relationships' ); ?></option>
+					<label for="nc-rel-sort-select" class="nc-text-xs nc-text-muted"><?php esc_html_e( 'Sort by:', 'native-content-relationships' ); ?></label>
+					<select class="nc-select" id="nc-rel-sort-select" onchange="window.location.href=this.value;">
+						<option value="<?php echo esc_url( add_query_arg( array( 'orderby' => 'date', 'paged' => 1 ) ) ); ?>" <?php selected( $orderby, 'date' ); ?>><?php esc_html_e( 'Date (Newest)', 'native-content-relationships' ); ?></option>
+						<option value="<?php echo esc_url( add_query_arg( array( 'orderby' => 'from_id', 'paged' => 1 ) ) ); ?>" <?php selected( $orderby, 'from_id' ); ?>><?php esc_html_e( 'Source ID', 'native-content-relationships' ); ?></option>
 					</select>
 				</div>
 			</div>
@@ -998,13 +940,13 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 			<table class="nc-table">
 				<thead>
 					<tr>
-						<th style="width:40px;"><input type="checkbox" class="nc-select-all" style="accent-color:var(--nc-primary);"></th>
+						<th style="width:40px;"><input type="checkbox" class="nc-select-all" aria-label="<?php esc_attr_e( 'Select all connections', 'native-content-relationships' ); ?>" style="accent-color:var(--nc-primary);"></th>
 						<th><?php esc_html_e( 'Source', 'native-content-relationships' ); ?></th>
-						<th style="width:160px;"><?php esc_html_e( 'Type', 'native-content-relationships' ); ?></th>
+						<th style="width:180px;"><?php esc_html_e( 'Type', 'native-content-relationships' ); ?></th>
 						<th><?php esc_html_e( 'Target', 'native-content-relationships' ); ?></th>
-						<th style="width:96px;"><?php esc_html_e( 'Status', 'native-content-relationships' ); ?></th>
+						<th style="width:110px;"><?php esc_html_e( 'Direction', 'native-content-relationships' ); ?></th>
 						<th><?php esc_html_e( 'Date', 'native-content-relationships' ); ?></th>
-						<th style="width:64px;text-align:right;"><?php esc_html_e( 'Actions', 'native-content-relationships' ); ?></th>
+						<th style="width:72px;text-align:right;"><?php esc_html_e( 'Actions', 'native-content-relationships' ); ?></th>
 					</tr>
 				</thead>
 					<tbody>
@@ -1012,19 +954,19 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 							<tr>
 								<td colspan="7" style="text-align:center;padding:64px 32px;color:var(--nc-on-surface-variant);">
 									<div class="nc-flex nc-flex-col nc-items-center nc-gap-sm">
-										<span class="material-symbols-outlined" style="font-size:48px;color:var(--nc-outline);">link_off</span>
+										<span class="material-symbols-outlined" style="font-size:48px;color:var(--nc-outline);" aria-hidden="true">link_off</span>
 										<div style="font-weight:600;font-size:16px;color:var(--nc-on-surface);margin-top:8px;"><?php esc_html_e( 'No relationships yet', 'native-content-relationships' ); ?></div>
 										<div class="nc-text-sm" style="max-width:400px;margin:4px auto 0;">
-											<?php esc_html_e( 'Connect your content by creating relationships between posts, pages, and other content types.', 'native-content-relationships' ); ?>
+											<?php esc_html_e( 'Connect your content by creating relationships between posts, users, and terms.', 'native-content-relationships' ); ?>
 										</div>
 										<div style="display:flex;gap:10px;margin-top:16px;">
-											<button class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-add-relation-modal">
-												<span class="material-symbols-outlined" style="font-size:16px;">add</span>
+											<button type="button" class="nc-btn nc-btn-primary nc-open-modal" data-modal="nc-add-relation-modal">
+												<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">add</span>
 												<?php esc_html_e( 'Create First Connection', 'native-content-relationships' ); ?>
 											</button>
 											<?php if ( ! get_option( 'naticore_wizard_completed', false ) ) : ?>
-												<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-wizard' ) ); ?>" class="nc-btn nc-btn-secondary">
-													<span class="material-symbols-outlined" style="font-size:16px;">wand_2</span>
+												<a href="<?php echo esc_url( admin_url( 'admin.php?page=naticore-setup-wizard' ) ); ?>" class="nc-btn nc-btn-secondary">
+													<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">wand_2</span>
 													<?php esc_html_e( 'Run Setup Wizard', 'native-content-relationships' ); ?>
 												</a>
 											<?php endif; ?>
@@ -1034,62 +976,67 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 							</tr>
 						<?php else : ?>
 							<?php foreach ( $results as $row ) :
-								$source_title = ! empty( $row['source_title'] ) ? $row['source_title'] : __( '(unknown)', 'native-content-relationships' );
-								$target_title = __( 'Object', 'native-content-relationships' );
+								$type_cfg     = isset( $types[ $row['type'] ] ) ? $types[ $row['type'] ] : array();
+								$from_kind    = isset( $type_cfg['from'] ) ? (string) $type_cfg['from'] : 'post';
+								$to_kind      = isset( $row['to_type'] ) && '' !== $row['to_type'] ? (string) $row['to_type'] : ( isset( $type_cfg['to'] ) ? (string) $type_cfg['to'] : 'post' );
+								$is_bidir     = ! empty( $type_cfg['bidirectional'] );
+								$from_meta    = $this->resolve_object_meta( (int) $row['from_id'], $from_kind );
 								$target_id    = isset( $row['to_id'] ) ? (int) $row['to_id'] : 0;
-								if ( $target_id ) {
-									$t = get_post( $target_id );
-									$target_title = $t ? $t->post_title : __( '(deleted)', 'native-content-relationships' );
-								}
-								$relation_id = (int) $row['id'];
+								$to_meta      = $this->resolve_object_meta( $target_id, $to_kind );
+								$relation_id  = (int) $row['id'];
 							?>
 								<tr data-relation-id="<?php echo esc_attr( $relation_id ); ?>">
-									<td><input type="checkbox" class="nc-row-select" style="accent-color:var(--nc-primary);"></td>
+									<td><input type="checkbox" class="nc-row-select" value="<?php echo esc_attr( $relation_id ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'Select connection %d', 'native-content-relationships' ), $relation_id ) ); ?>" style="accent-color:var(--nc-primary);"></td>
 									<td>
 										<div class="nc-flex nc-items-center nc-gap-sm">
-											<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-outline);">description</span>
-											<a href="<?php echo esc_url( get_edit_post_link( (int) $row['from_id'] ) ); ?>" class="nc-text-primary nc-font-semibold nc-truncate" style="max-width:200px;text-decoration:none;">
-												<?php echo esc_html( $source_title ); ?>
-											</a>
-											<span class="nc-text-xs nc-text-muted">#<?php echo esc_html( $row['from_id'] ); ?></span>
+											<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-outline);" aria-hidden="true"><?php echo esc_html( $from_meta['icon'] ); ?></span>
+											<?php if ( '' !== $from_meta['url'] ) : ?>
+												<a href="<?php echo esc_url( $from_meta['url'] ); ?>" class="nc-text-primary nc-font-semibold nc-truncate" style="max-width:200px;text-decoration:none;"><?php echo esc_html( $from_meta['title'] ); ?></a>
+											<?php else : ?>
+												<span class="nc-font-semibold nc-truncate" style="max-width:200px;"><?php echo esc_html( $from_meta['title'] ); ?></span>
+											<?php endif; ?>
+											<span class="nc-text-xs nc-text-muted nc-font-mono">#<?php echo esc_html( $row['from_id'] ); ?></span>
 										</div>
 									</td>
 									<td>
-										<span class="nc-badge nc-badge-type">
-											<span class="material-symbols-outlined" style="font-size:12px;">arrow_forward</span>
+										<span class="nc-badge nc-badge-type nc-badge-mono">
+											<span class="material-symbols-outlined" style="font-size:12px;" aria-hidden="true"><?php echo $is_bidir ? 'sync_alt' : 'arrow_forward'; ?></span>
 											<?php echo esc_html( $row['type'] ); ?>
 										</span>
 									</td>
 									<td>
 										<div class="nc-flex nc-items-center nc-gap-sm">
-											<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-outline);">description</span>
-											<a href="<?php echo $target_id ? esc_url( get_edit_post_link( $target_id ) ) : '#'; ?>" class="nc-text-primary nc-font-semibold nc-truncate" style="max-width:200px;text-decoration:none;">
-												<?php echo esc_html( $target_title ); ?>
-											</a>
-											<span class="nc-text-xs nc-text-muted">#<?php echo esc_html( $target_id ); ?></span>
+											<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-outline);" aria-hidden="true"><?php echo esc_html( $to_meta['icon'] ); ?></span>
+											<?php if ( '' !== $to_meta['url'] ) : ?>
+												<a href="<?php echo esc_url( $to_meta['url'] ); ?>" class="nc-text-primary nc-font-semibold nc-truncate" style="max-width:200px;text-decoration:none;"><?php echo esc_html( $to_meta['title'] ); ?></a>
+											<?php else : ?>
+												<span class="nc-font-semibold nc-truncate" style="max-width:200px;"><?php echo esc_html( $to_meta['title'] ); ?></span>
+											<?php endif; ?>
+											<span class="nc-text-xs nc-text-muted nc-font-mono">#<?php echo esc_html( $target_id ); ?></span>
 										</div>
 									</td>
 									<td>
-										<label class="nc-toggle">
-											<input type="checkbox" checked>
-											<span class="nc-toggle-slider"></span>
-										</label>
+										<span class="nc-badge nc-badge-draft">
+											<?php echo $is_bidir ? esc_html__( 'Bidirectional', 'native-content-relationships' ) : esc_html__( 'One-way', 'native-content-relationships' ); ?>
+										</span>
 									</td>
 									<td class="nc-text-muted"><?php echo esc_html( human_time_diff( strtotime( $row['created_at'] ?? 'now' ) ) . ' ago' ); ?></td>
 									<td style="text-align:right;">
-										<button class="nc-btn-icon nc-edit-relation-btn"
+										<button type="button" class="nc-btn-icon nc-edit-relation-btn"
+											aria-label="<?php echo esc_attr( sprintf( __( 'Edit connection %d', 'native-content-relationships' ), $relation_id ) ); ?>"
 											title="<?php esc_attr_e( 'Edit', 'native-content-relationships' ); ?>"
 											data-relation-id="<?php echo esc_attr( $relation_id ); ?>">
-											<span class="material-symbols-outlined" style="font-size:18px;">edit</span>
+											<span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">edit</span>
 										</button>
-										<button class="nc-btn-icon nc-delete-relation-btn"
+										<button type="button" class="nc-btn-icon nc-delete-relation-btn"
+											aria-label="<?php echo esc_attr( sprintf( __( 'Delete connection %d', 'native-content-relationships' ), $relation_id ) ); ?>"
 											title="<?php esc_attr_e( 'Delete', 'native-content-relationships' ); ?>"
 											style="color:var(--nc-error);"
 											data-relation-id="<?php echo esc_attr( $relation_id ); ?>"
 											data-from-id="<?php echo esc_attr( $row['from_id'] ); ?>"
 											data-to-id="<?php echo esc_attr( $row['to_id'] ); ?>"
 											data-type="<?php echo esc_attr( $row['type'] ); ?>">
-											<span class="material-symbols-outlined" style="font-size:18px;">delete</span>
+											<span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">delete</span>
 										</button>
 									</td>
 								</tr>
@@ -1103,91 +1050,100 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 				<div class="nc-pagination-bar" style="padding:8px 16px;border-top:1px solid var(--nc-outline-variant);display:flex;justify-content:space-between;align-items:center;background:#f6f7f7;">
 					<span class="nc-text-xs nc-text-muted">
 						<?php
-						$per_page   = 20;
-						$total_pages = max( 1, ceil( $total / $per_page ) );
-						$current_p  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-						$from_num   = ( ( $current_p - 1 ) * $per_page ) + 1;
-						$to_num     = min( $current_p * $per_page, $total );
+						$total_pages = max( 1, (int) ceil( $total / $per_page ) );
+						$from_num    = $total > 0 ? ( ( $current_p - 1 ) * $per_page ) + 1 : 0;
+						$to_num      = $total > 0 ? min( $current_p * $per_page, $total ) : 0;
 						/* translators: 1: first item number, 2: last item number, 3: total items */
 						echo esc_html( sprintf( __( 'Showing %1$d to %2$d of %3$s items', 'native-content-relationships' ), $from_num, $to_num, number_format( $total ) ) );
 						?>
 					</span>
 					<div class="nc-flex nc-items-center" style="gap:4px;">
 						<a href="<?php echo esc_url( add_query_arg( 'paged', 1 ) ); ?>"
+						   aria-label="<?php esc_attr_e( 'First page', 'native-content-relationships' ); ?>"
 						   class="nc-btn nc-btn-secondary <?php echo $current_p <= 1 ? 'nc-disabled' : ''; ?>"
-						   <?php echo $current_p <= 1 ? 'style="opacity:0.5;pointer-events:none;"' : ''; ?>>
-							<span class="material-symbols-outlined" style="font-size:16px;">keyboard_double_arrow_left</span>
+						   <?php echo $current_p <= 1 ? 'style="opacity:0.5;pointer-events:none;" aria-disabled="true"' : ''; ?>>
+							<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">keyboard_double_arrow_left</span>
 						</a>
 						<a href="<?php echo esc_url( add_query_arg( 'paged', max( 1, $current_p - 1 ) ) ); ?>"
+						   aria-label="<?php esc_attr_e( 'Previous page', 'native-content-relationships' ); ?>"
 						   class="nc-btn nc-btn-secondary <?php echo $current_p <= 1 ? 'nc-disabled' : ''; ?>"
-						   <?php echo $current_p <= 1 ? 'style="opacity:0.5;pointer-events:none;"' : ''; ?>>
-							<span class="material-symbols-outlined" style="font-size:16px;">chevron_left</span>
+						   <?php echo $current_p <= 1 ? 'style="opacity:0.5;pointer-events:none;" aria-disabled="true"' : ''; ?>>
+							<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">chevron_left</span>
 						</a>
 						<span class="nc-text-sm" style="padding:0 8px;"><?php echo esc_html( $current_p ); ?> of <?php echo esc_html( $total_pages ); ?></span>
 						<a href="<?php echo esc_url( add_query_arg( 'paged', min( $total_pages, $current_p + 1 ) ) ); ?>"
+						   aria-label="<?php esc_attr_e( 'Next page', 'native-content-relationships' ); ?>"
 						   class="nc-btn nc-btn-secondary <?php echo $current_p >= $total_pages ? 'nc-disabled' : ''; ?>"
-						   <?php echo $current_p >= $total_pages ? 'style="opacity:0.5;pointer-events:none;"' : ''; ?>>
-							<span class="material-symbols-outlined" style="font-size:16px;">chevron_right</span>
+						   <?php echo $current_p >= $total_pages ? 'style="opacity:0.5;pointer-events:none;" aria-disabled="true"' : ''; ?>>
+							<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">chevron_right</span>
 						</a>
 						<a href="<?php echo esc_url( add_query_arg( 'paged', $total_pages ) ); ?>"
+						   aria-label="<?php esc_attr_e( 'Last page', 'native-content-relationships' ); ?>"
 						   class="nc-btn nc-btn-secondary <?php echo $current_p >= $total_pages ? 'nc-disabled' : ''; ?>"
-						   <?php echo $current_p >= $total_pages ? 'style="opacity:0.5;pointer-events:none;"' : ''; ?>>
-							<span class="material-symbols-outlined" style="font-size:16px;">keyboard_double_arrow_right</span>
+						   <?php echo $current_p >= $total_pages ? 'style="opacity:0.5;pointer-events:none;" aria-disabled="true"' : ''; ?>>
+							<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">keyboard_double_arrow_right</span>
 						</a>
 					</div>
 				</div>
 			</div>
 
 			<!-- Add Relationship Modal -->
-			<div class="nc-modal-overlay" id="nc-add-relation-modal">
+			<div class="nc-modal-overlay" id="nc-add-relation-modal" role="dialog" aria-modal="true" aria-labelledby="nc-add-relation-modal-title">
 				<div class="nc-modal" style="max-width:600px;">
 					<div class="nc-modal-header">
 						<div>
-							<h2 style="font-size:18px;font-weight:600;margin:0;"><?php esc_html_e( 'Add Connection', 'native-content-relationships' ); ?></h2>
+							<h2 id="nc-add-relation-modal-title" style="font-size:18px;font-weight:600;margin:0;"><?php esc_html_e( 'Add Connection', 'native-content-relationships' ); ?></h2>
 							<p class="nc-text-sm nc-text-muted" style="margin:4px 0 0 0;">
 								<?php esc_html_e( 'Create a new relationship between two content objects.', 'native-content-relationships' ); ?>
 							</p>
 						</div>
-						<button class="nc-modal-close"><span class="material-symbols-outlined">close</span></button>
+						<button type="button" class="nc-modal-close" aria-label="<?php esc_attr_e( 'Close modal', 'native-content-relationships' ); ?>"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
 					</div>
 					<div class="nc-modal-body">
+						<div class="nc-form-error nc-hidden" id="nc-add-relation-error" role="alert"></div>
 						<div class="nc-flex nc-flex-col nc-gap-lg">
 							<div class="nc-form-group">
-								<label class="nc-form-label"><?php esc_html_e( 'Source Object', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
-								<div style="position:relative;">
-									<span class="material-symbols-outlined" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--nc-outline);">search</span>
-									<input type="text" class="nc-input" placeholder="<?php esc_attr_e( 'Search by title or ID...', 'native-content-relationships' ); ?>" style="padding-left:32px;">
-								</div>
-								<p class="nc-form-help"><?php esc_html_e( 'The object where the connection originates.', 'native-content-relationships' ); ?></p>
-							</div>
-
-							<div class="nc-form-group">
-								<label class="nc-form-label"><?php esc_html_e( 'Relationship Type', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
-								<select class="nc-select">
+								<label class="nc-form-label" for="nc-rel-type-select"><?php esc_html_e( 'Relationship Type', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
+								<select class="nc-select" id="nc-rel-type-select" style="width:100%;">
 									<option value=""><?php esc_html_e( '-- Select Type --', 'native-content-relationships' ); ?></option>
 									<?php
 									foreach ( $types as $slug => $type ) :
 										$label = isset( $type['label'] ) ? $type['label'] : ucwords( str_replace( '_', ' ', $slug ) );
+										$f_t   = isset( $type['from'] ) ? $type['from'] : 'post';
+										$t_t   = isset( $type['to'] ) ? $type['to'] : 'post';
 									?>
-										<option value="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $label ); ?></option>
+										<option value="<?php echo esc_attr( $slug ); ?>" data-from="<?php echo esc_attr( $f_t ); ?>" data-to="<?php echo esc_attr( $t_t ); ?>"><?php echo esc_html( $label . ' (' . $f_t . ' → ' . $t_t . ')' ); ?></option>
 									<?php endforeach; ?>
 								</select>
 							</div>
 
 							<div class="nc-form-group">
-								<label class="nc-form-label"><?php esc_html_e( 'Target Object', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
-								<div style="position:relative;">
-									<span class="material-symbols-outlined" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--nc-outline);">search</span>
-									<input type="text" class="nc-input" placeholder="<?php esc_attr_e( 'Search by title or ID...', 'native-content-relationships' ); ?>" style="padding-left:32px;">
+								<label class="nc-form-label" for="nc-rel-source-search"><?php esc_html_e( 'Source Object', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
+								<div class="nc-autocomplete-wrap">
+									<span class="material-symbols-outlined" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--nc-outline);" aria-hidden="true">search</span>
+									<input type="text" id="nc-rel-source-search" class="nc-input" autocomplete="off" placeholder="<?php esc_attr_e( 'Search by title or ID...', 'native-content-relationships' ); ?>" style="padding-left:32px;width:100%;">
+									<input type="hidden" id="nc-rel-source-id" value="">
+									<div class="nc-autocomplete-list nc-hidden" id="nc-rel-source-results"></div>
+								</div>
+								<p class="nc-form-help"><?php esc_html_e( 'The object where the connection originates.', 'native-content-relationships' ); ?></p>
+							</div>
+
+							<div class="nc-form-group">
+								<label class="nc-form-label" for="nc-rel-target-search"><?php esc_html_e( 'Target Object', 'native-content-relationships' ); ?> <span style="color:var(--nc-error);">*</span></label>
+								<div class="nc-autocomplete-wrap">
+									<span class="material-symbols-outlined" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:16px;color:var(--nc-outline);" aria-hidden="true">search</span>
+									<input type="text" id="nc-rel-target-search" class="nc-input" autocomplete="off" placeholder="<?php esc_attr_e( 'Search by title or ID...', 'native-content-relationships' ); ?>" style="padding-left:32px;width:100%;">
+									<input type="hidden" id="nc-rel-target-id" value="">
+									<div class="nc-autocomplete-list nc-hidden" id="nc-rel-target-results"></div>
 								</div>
 								<p class="nc-form-help"><?php esc_html_e( 'The destination object being connected to.', 'native-content-relationships' ); ?></p>
 							</div>
 						</div>
 					</div>
 					<div class="nc-modal-footer">
-						<button class="nc-btn nc-btn-secondary nc-modal-close"><?php esc_html_e( 'Cancel', 'native-content-relationships' ); ?></button>
-						<button class="nc-btn nc-btn-primary" id="nc-btn-create-relation">
-							<span class="material-symbols-outlined" style="font-size:16px;">link</span>
+						<button type="button" class="nc-btn nc-btn-secondary nc-modal-close"><?php esc_html_e( 'Cancel', 'native-content-relationships' ); ?></button>
+						<button type="button" class="nc-btn nc-btn-primary" id="nc-btn-create-relation">
+							<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">link</span>
 							<?php esc_html_e( 'Create Connection', 'native-content-relationships' ); ?>
 						</button>
 					</div>
@@ -1352,6 +1308,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 
 			<!-- Top Types (pie) -->
 			<?php
+			$all_types   = NATICORE_Relation_Types::get_types();
+			$type_labels = array();
+			foreach ( $all_types as $tslug => $tcfg ) {
+				$type_labels[ $tslug ] = isset( $tcfg['label'] ) ? $tcfg['label'] : ucwords( str_replace( '_', ' ', $tslug ) );
+			}
 			$type_counts = $wpdb->get_results(
 				"SELECT type, COUNT(*) as cnt FROM {$wpdb->prefix}content_relations GROUP BY type ORDER BY cnt DESC"
 			);
@@ -1421,7 +1382,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 								$post = get_post( $mc->obj_id );
 								if ( ! $post ) continue;
 								$badge_style = $post->post_type === 'user'
-									? 'font-size:10px;background:var(--nc-tertiary-container);color:#fff;'
+									? 'font-size:10px;background:var(--nc-primary-subtle);color:var(--nc-primary);'
 									: 'font-size:10px;';
 							?>
 								<tr>
@@ -1452,7 +1413,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 			$orphaned_count = $this->get_orphaned_count();
 			?>
 			<div class="nc-col-12 nc-card nc-mt-md">
-				<div class="nc-card-header" style="background:rgba(255,218,214,0.2);border-radius:8px 8px 0 0;">
+				<div class="nc-card-header" style="background:var(--nc-danger-bg);border-radius:8px 8px 0 0;">
 					<div class="nc-flex nc-items-center nc-gap-sm">
 						<span class="material-symbols-outlined" style="color:var(--nc-error);">warning</span>
 						<h3><?php esc_html_e( 'Orphaned Content Report', 'native-content-relationships' ); ?></h3>
@@ -1619,11 +1580,20 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 
 		<form action="options.php" method="post" id="naticore-settings-form">
 			<?php settings_fields( 'naticore_settings' ); ?>
+			<?php settings_errors(); ?>
 
-			<div class="nc-grid-12">
+			<div class="nc-settings-layout">
+				<nav class="nc-settings-nav" aria-label="<?php esc_attr_e( 'Settings Sections', 'native-content-relationships' ); ?>">
+					<div class="nc-settings-nav-inner">
+						<a href="#nc-section-behavior" class="nc-settings-nav-item active" data-section="behavior"><?php esc_html_e( 'Relationship Behavior', 'native-content-relationships' ); ?></a>
+						<a href="#nc-section-all" class="nc-settings-nav-item" data-section="all"><?php esc_html_e( 'Show All Sections', 'native-content-relationships' ); ?></a>
+					</div>
+				</nav>
+
+			<div class="nc-grid-12" style="flex:1;min-width:0;">
 
 				<!-- Relationship Behavior -->
-				<div class="nc-col-6 nc-card">
+				<div id="nc-section-behavior" class="nc-col-6 nc-card nc-settings-section">
 					<div class="nc-card-header">
 						<h2 class="nc-headline-sm"><span class="material-symbols-outlined nc-text-primary" style="vertical-align:bottom;margin-right:4px;">tune</span> <?php esc_html_e( 'Relationship Behavior', 'native-content-relationships' ); ?></h2>
 					</div>
@@ -1872,7 +1842,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 								<p class="nc-text-muted nc-text-xs nc-mt-sm"><?php esc_html_e( 'Erase all custom tables and relationships when the plugin is deleted. (Cannot be undone)', 'native-content-relationships' ); ?></p>
 							</div>
 							<label class="nc-toggle">
-								<input type="checkbox" name="naticore_remove_data_on_uninstall" value="1" <?php checked( $remove_data ); ?>>
+								<input type="checkbox" id="nc_remove_data_on_uninstall" name="naticore_remove_data_on_uninstall" value="1" <?php checked( $remove_data ); ?>>
 								<span class="nc-toggle-slider"></span>
 							</label>
 						</div>
@@ -1883,19 +1853,24 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 							</div>
 							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=naticore-wizard&restart=1' ), 'nc_wizard_restart' ) ); ?>"
 								class="nc-btn nc-btn-secondary"
-								style="color:var(--nc-error);border-color:var(--nc-error);"
-								onclick="return confirm('<?php esc_attr_e( 'This will reset your wizard progress. Continue?', 'native-content-relationships' ); ?>');">
-								<span class="material-symbols-outlined" style="font-size:16px;">restart_alt</span>
+								style="color:var(--nc-error);border-color:var(--nc-error);">
+								<span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">restart_alt</span>
 								<?php esc_html_e( 'Restart Wizard', 'native-content-relationships' ); ?>
 							</a>
 						</div>
 					</div>
 				</div>
 
-				<div class="nc-col-12" style="padding-top:16px;">
+			</div>
+			</div>
+
+			<div class="nc-sticky-footer">
+				<div class="nc-sticky-footer-left nc-text-xs nc-text-muted">
+					<?php esc_html_e( 'Changes are saved to WordPress options.', 'native-content-relationships' ); ?>
+				</div>
+				<div>
 					<?php submit_button( __( 'Save Settings', 'native-content-relationships' ), 'nc-btn nc-btn-primary', 'submit', false ); ?>
 				</div>
-
 			</div>
 		</form>
 		<?php
@@ -1979,29 +1954,127 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 	// HELPER: Top Types Bar Chart
 	// =====================================================================
 	private function render_top_types_bar() {
-		$types = array(
-			array( 'label' => 'Author &rarr; Post',       'pct' => 45 ),
-			array( 'label' => 'Product &rarr; Category',   'pct' => 30 ),
-			array( 'label' => 'Company &rarr; Employee',   'pct' => 15 ),
-			array( 'label' => 'Event &rarr; Location',     'pct' => 10 ),
-		);
+		global $wpdb;
+		$rows  = $wpdb->get_results( "SELECT type, COUNT(*) as cnt FROM {$wpdb->prefix}content_relations GROUP BY type ORDER BY cnt DESC LIMIT 4" );
+		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations" );
+		if ( empty( $rows ) || $total <= 0 ) {
+			echo '<p class="nc-text-sm nc-text-muted">' . esc_html__( 'No relationship type usage recorded yet.', 'native-content-relationships' ) . '</p>';
+			return;
+		}
+		$all_types = NATICORE_Relation_Types::get_types();
 		?>
 		<div class="nc-bar-chart">
-			<?php foreach ( $types as $i => $t ) :
-				$opacity = 1 - ( $i * 0.2 );
+			<?php foreach ( $rows as $i => $row ) :
+				$pct     = round( ( (int) $row->cnt / $total ) * 100 );
+				$opacity = max( 0.35, 1 - ( $i * 0.2 ) );
+				$lbl     = isset( $all_types[ $row->type ]['label'] ) ? $all_types[ $row->type ]['label'] : $row->type;
 			?>
 				<div>
 					<div class="nc-bar-item-label">
-						<span><?php echo wp_kses_post( $t['label'] ); ?></span>
-						<span class="nc-font-semibold nc-text-muted"><?php echo esc_html( $t['pct'] ); ?>%</span>
+						<span><?php echo esc_html( $lbl ); ?></span>
+						<span class="nc-font-semibold nc-text-muted"><?php echo esc_html( $pct ); ?>%</span>
 					</div>
 					<div class="nc-bar-track">
-						<div class="nc-bar-fill" style="width:<?php echo esc_attr( $t['pct'] ); ?>%;opacity:<?php echo esc_attr( $opacity ); ?>;"></div>
+						<div class="nc-bar-fill" style="width:<?php echo esc_attr( $pct ); ?>%;opacity:<?php echo esc_attr( $opacity ); ?>;"></div>
 					</div>
 				</div>
 			<?php endforeach; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * AJAX: Search posts, users, or terms for the Add Connection modal.
+	 */
+	public function ajax_search_objects() {
+		check_ajax_referer( 'nc_stitch_nonce', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'native-content-relationships' ) ) );
+		}
+
+		$kind   = isset( $_POST['kind'] ) ? sanitize_key( wp_unslash( $_POST['kind'] ) ) : 'post';
+		$search = isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
+		$items  = array();
+
+		if ( 'user' === $kind ) {
+			$users = get_users( array( 'search' => '*' . $search . '*', 'number' => 15 ) );
+			foreach ( $users as $u ) {
+				$items[] = array( 'id' => (int) $u->ID, 'title' => $u->display_name . ' (' . $u->user_login . ')', 'type' => 'user' );
+			}
+		} elseif ( 'term' === $kind ) {
+			$terms = get_terms( array( 'search' => $search, 'number' => 15, 'hide_empty' => false ) );
+			if ( ! is_wp_error( $terms ) ) {
+				foreach ( $terms as $t ) {
+					$items[] = array( 'id' => (int) $t->term_id, 'title' => $t->name . ' (' . $t->taxonomy . ')', 'type' => 'term' );
+				}
+			}
+		} else {
+			$pt    = post_type_exists( $kind ) ? $kind : 'any';
+			$posts = get_posts( array( 's' => $search, 'post_type' => $pt, 'post_status' => 'any', 'posts_per_page' => 15 ) );
+			foreach ( $posts as $p ) {
+				$items[] = array( 'id' => (int) $p->ID, 'title' => '' !== $p->post_title ? $p->post_title : '#' . $p->ID, 'type' => $p->post_type );
+			}
+		}
+
+		wp_send_json_success( $items );
+	}
+
+	/**
+	 * AJAX: Create a relationship from the Stitch Add Connection modal.
+	 */
+	public function ajax_stitch_add_relation() {
+		check_ajax_referer( 'nc_stitch_nonce', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'native-content-relationships' ) ) );
+		}
+
+		$from_id = isset( $_POST['from_id'] ) ? absint( $_POST['from_id'] ) : 0;
+		$to_id   = isset( $_POST['to_id'] ) ? absint( $_POST['to_id'] ) : 0;
+		$type    = isset( $_POST['relation_type'] ) ? sanitize_key( wp_unslash( $_POST['relation_type'] ) ) : '';
+		$to_type = isset( $_POST['to_type'] ) ? sanitize_key( wp_unslash( $_POST['to_type'] ) ) : 'post';
+
+		if ( ! $from_id || ! $to_id || '' === $type ) {
+			wp_send_json_error( array( 'message' => __( 'Please select a relationship type, source object, and target object.', 'native-content-relationships' ) ) );
+		}
+
+		$res = NATICORE_API::add_relation( $from_id, $to_id, $type, 1.0, array(), $to_type );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+		}
+
+		wp_send_json_success( array( 'relation_id' => $res ) );
+	}
+
+	/**
+	 * AJAX: Bulk delete or export selected relationships.
+	 */
+	public function ajax_bulk_relations() {
+		check_ajax_referer( 'nc_stitch_nonce', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'native-content-relationships' ) ) );
+		}
+
+		$op  = isset( $_POST['bulk_action'] ) ? sanitize_key( wp_unslash( $_POST['bulk_action'] ) ) : '';
+		$ids = isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? array_filter( array_map( 'absint', $_POST['ids'] ) ) : array();
+
+		if ( empty( $ids ) ) {
+			wp_send_json_error( array( 'message' => __( 'Select at least one relationship.', 'native-content-relationships' ) ) );
+		}
+
+		global $wpdb;
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+		if ( 'delete' === $op ) {
+			$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}content_relations WHERE id IN ({$placeholders})", $ids ) );
+			wp_send_json_success( array( 'deleted' => (int) $deleted ) );
+		}
+
+		if ( 'export' === $op ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}content_relations WHERE id IN ({$placeholders})", $ids ), ARRAY_A );
+			wp_send_json_success( array( 'rows' => $rows ) );
+		}
+
+		wp_send_json_error( array( 'message' => __( 'Unknown bulk action.', 'native-content-relationships' ) ) );
 	}
 
 	// =====================================================================
