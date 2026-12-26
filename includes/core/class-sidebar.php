@@ -9,10 +9,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Supply relationship data and assets to the block editor sidebar.
+ *
+ * @package NativeContentRelationships
+ * @since 1.4.1
+ */
 class NATICORE_Sidebar {
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var NATICORE_Sidebar|null
+	 */
 	private static $instance = null;
 
+	/**
+	 * Get the shared instance.
+	 *
+	 * @return NATICORE_Sidebar
+	 */
 	public static function get_instance() {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -20,10 +36,18 @@ class NATICORE_Sidebar {
 		return self::$instance;
 	}
 
+	/**
+	 * Register the block editor asset hook.
+	 */
 	private function __construct() {
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_assets' ) );
 	}
 
+	/**
+	 * Load the sidebar assets and initial data for the current post.
+	 *
+	 * @return void
+	 */
 	public function enqueue_assets() {
 		global $post;
 		if ( ! $post ) {
@@ -95,6 +119,12 @@ class NATICORE_Sidebar {
 		);
 	}
 
+	/**
+	 * Group the first 100 outgoing relationships by type.
+	 *
+	 * @param int $post_id Current post ID.
+	 * @return array Related objects grouped by relationship type, or an empty array on failure.
+	 */
 	private function get_initial_relationships( $post_id ) {
 		$related = NATICORE_API::get_related( $post_id, null, array( 'limit' => 100 ), 'all' );
 		if ( is_wp_error( $related ) || ! is_array( $related ) ) {
@@ -119,6 +149,12 @@ class NATICORE_Sidebar {
 		return $out;
 	}
 
+	/**
+	 * Find relationship types available in the sidebar.
+	 *
+	 * @param string $current_post_type Post type being edited.
+	 * @return array Types that accept this post as a source.
+	 */
 	private function get_sidebar_types( $current_post_type ) {
 		$types = NATICORE_Relation_Types::get_types();
 		$out   = array();

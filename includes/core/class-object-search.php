@@ -118,7 +118,7 @@ class NATICORE_Object_Search {
 	/**
 	 * Search users by display_name and user_login.
 	 *
-	 * user_email is intentionally excluded — never expose private contact info.
+	 * Exclude user_email to keep contact information private.
 	 *
 	 * @param string $term Raw search term (sanitized internally).
 	 * @param array  $args {

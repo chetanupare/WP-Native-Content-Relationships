@@ -11,10 +11,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Register and render the relationship administration screens.
+ *
+ * @package Native_Content_Relationships
+ * @since 1.5.0
+ */
 class NATICORE_Stitch_Admin {
 
+	/**
+	 * Shared instance.
+	 *
+	 * @var NATICORE_Stitch_Admin|null
+	 */
 	private static $instance = null;
 
+	/**
+	 * Get the shared instance.
+	 *
+	 * @return NATICORE_Stitch_Admin
+	 */
 	public static function get_instance() {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -22,6 +38,9 @@ class NATICORE_Stitch_Admin {
 		return self::$instance;
 	}
 
+	/**
+	 * Register menu, asset and request handlers in the admin area.
+	 */
 	private function __construct() {
 		if ( ! is_admin() ) {
 			return;
@@ -36,7 +55,10 @@ class NATICORE_Stitch_Admin {
 	}
 
 	/**
-	 * Add nc-stitch class to body on plugin pages so CSS can target WP core elements
+	 * Add the nc-stitch body class on plugin pages.
+	 *
+	 * @param string $classes Space-separated admin body classes.
+	 * @return string Updated class list.
 	 */
 	public function add_admin_body_class( $classes ) {
 		$hook = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
@@ -62,7 +84,10 @@ class NATICORE_Stitch_Admin {
 	}
 
 	/**
-	 * Enqueue CSS and JS on plugin admin pages only
+	 * Enqueue styles and scripts on plugin admin pages.
+	 *
+	 * @param string $hook Current admin page hook suffix.
+	 * @return void
 	 */
 	public function enqueue_scripts( $hook ) {
 		if ( strpos( $hook, 'naticore' ) === false ) {
@@ -142,7 +167,9 @@ class NATICORE_Stitch_Admin {
 	}
 
 	/**
-	 * Register top-level Relationships menu and sub-pages
+	 * Register the Relationships menu and its subpages.
+	 *
+	 * @return void
 	 */
 	public function register_menus() {
 		// Remove old orphaned menu items registered by other classes
@@ -256,17 +283,19 @@ class NATICORE_Stitch_Admin {
 	}
 
 	/**
-	 * Get current page slug from $_GET['page']
+	 * Get the current admin page slug.
+	 *
+	 * @return string
 	 */
 	private function get_current_page() {
 		return isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : 'naticore-relationships';
 	}
 
 	/**
-	 * Render the left sidebar (shared across all pages)
-	 */
-	/**
-	 * Render the top navigation bar (shared across all pages)
+	 * Render the top navigation bar shared across admin pages.
+	 *
+	 * @param string $current_page Current admin page slug.
+	 * @return void
 	 */
 	private function render_topbar( $current_page ) {
 		$title = __( 'Relationships', 'native-content-relationships' );
@@ -309,7 +338,10 @@ class NATICORE_Stitch_Admin {
 	}
 
 	/**
-	 * Render the wrapper (sidebar + topbar + main content start)
+	 * Open the admin page wrapper and render the navigation bar.
+	 *
+	 * @param string $current_page Current admin page slug.
+	 * @return void
 	 */
 	public function render_wrapper_start( $current_page ) {
 		echo '<div class="nc-stitch" style="margin: 0; min-height: 100vh;">';
@@ -326,9 +358,11 @@ class NATICORE_Stitch_Admin {
 		echo '</div></div></div></div>';
 	}
 
-	// =====================================================================
-	// PAGE: Tools
-	// =====================================================================
+	/**
+	 * Render the relationship tools directory.
+	 *
+	 * @return void
+	 */
 	public function render_tools() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -388,9 +422,11 @@ class NATICORE_Stitch_Admin {
 		$this->render_wrapper_end();
 	}
 	
-	// =====================================================================
-	// PAGE: Setup Wizard — redirect to the real wizard page
-	// =====================================================================
+	/**
+	 * Redirect requests for the setup wizard to its dedicated page.
+	 *
+	 * @return void
+	 */
 	public function redirect_setup_wizard() {
 		if ( ! is_admin() ) {
 			return;
@@ -402,9 +438,11 @@ class NATICORE_Stitch_Admin {
 		}
 	}
 
-	// =====================================================================
-	// PAGE: Developer
-	// =====================================================================
+	/**
+	 * Render developer tools and API examples.
+	 *
+	 * @return void
+	 */
 	public function render_developer() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -531,9 +569,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_end();
 	}
 
-	// =====================================================================
-	// PAGE: Relationship Types
-	// =====================================================================
+	/**
+	 * Render the relationship type manager.
+	 *
+	 * @return void
+	 */
 	public function render_types() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -638,7 +678,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 								</td>
 								<td style="text-align:right;">
 									<button type="button" class="nc-btn-icon nc-edit-type-btn"
-										aria-label="<?php echo esc_attr( sprintf( __( 'Edit %s', 'native-content-relationships' ), $label ) ); ?>"
+										aria-label="<?php /* translators: %s: Relationship type label. */ echo esc_attr( sprintf( __( 'Edit %s', 'native-content-relationships' ), $label ) ); ?>"
 										title="<?php esc_attr_e( 'Edit', 'native-content-relationships' ); ?>"
 										data-slug="<?php echo esc_attr( $slug ); ?>"
 										data-label="<?php echo esc_attr( $label ); ?>"
@@ -838,9 +878,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		);
 	}
 
-	// =====================================================================
-	// PAGE: Relationships Table
-	// =====================================================================
+	/**
+	 * Render the relationships table and its filters.
+	 *
+	 * @return void
+	 */
 	public function render_relationships() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -986,7 +1028,7 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 								$relation_id  = (int) $row['id'];
 							?>
 								<tr data-relation-id="<?php echo esc_attr( $relation_id ); ?>">
-									<td><input type="checkbox" class="nc-row-select" value="<?php echo esc_attr( $relation_id ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'Select connection %d', 'native-content-relationships' ), $relation_id ) ); ?>" style="accent-color:var(--nc-primary);"></td>
+									<td><input type="checkbox" class="nc-row-select" value="<?php echo esc_attr( $relation_id ); ?>" aria-label="<?php /* translators: %d: Relationship ID. */ echo esc_attr( sprintf( __( 'Select connection %d', 'native-content-relationships' ), $relation_id ) ); ?>" style="accent-color:var(--nc-primary);"></td>
 									<td>
 										<div class="nc-flex nc-items-center nc-gap-sm">
 											<span class="material-symbols-outlined" style="font-size:16px;color:var(--nc-outline);" aria-hidden="true"><?php echo esc_html( $from_meta['icon'] ); ?></span>
@@ -1023,13 +1065,13 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 									<td class="nc-text-muted"><?php echo esc_html( human_time_diff( strtotime( $row['created_at'] ?? 'now' ) ) . ' ago' ); ?></td>
 									<td style="text-align:right;">
 										<button type="button" class="nc-btn-icon nc-edit-relation-btn"
-											aria-label="<?php echo esc_attr( sprintf( __( 'Edit connection %d', 'native-content-relationships' ), $relation_id ) ); ?>"
+											aria-label="<?php /* translators: %d: Relationship ID. */ echo esc_attr( sprintf( __( 'Edit connection %d', 'native-content-relationships' ), $relation_id ) ); ?>"
 											title="<?php esc_attr_e( 'Edit', 'native-content-relationships' ); ?>"
 											data-relation-id="<?php echo esc_attr( $relation_id ); ?>">
 											<span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">edit</span>
 										</button>
 										<button type="button" class="nc-btn-icon nc-delete-relation-btn"
-											aria-label="<?php echo esc_attr( sprintf( __( 'Delete connection %d', 'native-content-relationships' ), $relation_id ) ); ?>"
+											aria-label="<?php /* translators: %d: Relationship ID. */ echo esc_attr( sprintf( __( 'Delete connection %d', 'native-content-relationships' ), $relation_id ) ); ?>"
 											title="<?php esc_attr_e( 'Delete', 'native-content-relationships' ); ?>"
 											style="color:var(--nc-error);"
 											data-relation-id="<?php echo esc_attr( $relation_id ); ?>"
@@ -1153,9 +1195,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_end();
 	}
 
-	// =====================================================================
-	// PAGE: Explorer
-	// =====================================================================
+	/**
+	 * Render the relationship explorer.
+	 *
+	 * @return void
+	 */
 	public function render_explorer() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -1210,9 +1254,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_end();
 	}
 
-	// =====================================================================
-	// PAGE: Reports & Analytics
-	// =====================================================================
+	/**
+	 * Render relationship reports and analytics.
+	 *
+	 * @return void
+	 */
 	public function render_reports() {
 		global $wpdb;
 		$page = $this->get_current_page();
@@ -1454,9 +1500,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_end();
 	}
 
-	// =====================================================================
-	// PAGE: Import & Export
-	// =====================================================================
+	/**
+	 * Render the import and export controls.
+	 *
+	 * @return void
+	 */
 	public function render_import_export() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -1542,9 +1590,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_end();
 	}
 
-	// =====================================================================
-	// PAGE: Settings (renders Get Started)
-	// =====================================================================
+	/**
+	 * Render the relationship settings page.
+	 *
+	 * @return void
+	 */
 	public function render_settings() {
 		$page = $this->get_current_page();
 		$this->render_wrapper_start( $page );
@@ -1877,9 +1927,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		$this->render_wrapper_end();
 	}
 
-	// =====================================================================
-	// HELPER: Activity Feed
-	// =====================================================================
+	/**
+	 * Render recent relationship activity.
+	 *
+	 * @return void
+	 */
 	private function render_activity_feed() {
 		global $wpdb;
 		$recent = $wpdb->get_results(
@@ -1950,9 +2002,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		<?php
 	}
 
-	// =====================================================================
-	// HELPER: Top Types Bar Chart
-	// =====================================================================
+	/**
+	 * Render a bar chart of the most common relationship types.
+	 *
+	 * @return void
+	 */
 	private function render_top_types_bar() {
 		global $wpdb;
 		$rows  = $wpdb->get_results( "SELECT type, COUNT(*) as cnt FROM {$wpdb->prefix}content_relations GROUP BY type ORDER BY cnt DESC LIMIT 4" );
@@ -2077,9 +2131,11 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		wp_send_json_error( array( 'message' => __( 'Unknown bulk action.', 'native-content-relationships' ) ) );
 	}
 
-	// =====================================================================
-	// HELPER: Database counts
-	// =====================================================================
+	/**
+	 * Count published posts and pages with no matching relationship IDs.
+	 *
+	 * @return int Number of unconnected posts and pages.
+	 */
 	private function get_orphaned_count() {
 		global $wpdb;
 		$count = $wpdb->get_var(
@@ -2094,11 +2150,21 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		return (int) $count;
 	}
 
+	/**
+	 * Count registered relationship types.
+	 *
+	 * @return int
+	 */
 	private function get_type_count() {
 		$types = NATICORE_Relation_Types::get_types();
 		return count( $types );
 	}
 
+	/**
+	 * Count distinct IDs appearing on either side of a relationship.
+	 *
+	 * @return int
+	 */
 	private function get_connected_objects_count() {
 		global $wpdb;
 		$count = $wpdb->get_var(
@@ -2111,6 +2177,12 @@ NATICORE_API::remove_relation( 10, 25, 'post_to_user' );
 		return (int) $count;
 	}
 
+	/**
+	 * Format a count using K and M suffixes for thousands and millions.
+	 *
+	 * @param int $number Count to format.
+	 * @return string
+	 */
 	private function format_number( $number ) {
 		if ( $number >= 1000000 ) {
 			return round( $number / 1000000, 1 ) . 'M';
