@@ -432,7 +432,7 @@ Do not include any explanation. Only the JSON array.";
 	/**
 	 * Auto-link related posts when a post is published
 	 *
-	 * @param int   $post_id Post ID.
+	 * @param int    $post_id Post ID.
 	 * @param object $post   Post object.
 	 */
 	public function auto_link_on_publish( $post_id, $post ) {

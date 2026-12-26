@@ -956,23 +956,72 @@ class NATICORE_API
 	}
 
 	/**
-	 * Check if two items are related with caching support
+	 * Count outgoing relationships.
 	 *
-	 * Determines whether a specific relationship exists between two content items.
-	 * Uses WordPress object caching for improved performance on repeated checks.
-	 * Results are cached for 1 hour by default.
+	 * @param int         $from_id Source object ID.
+	 * @param string|null $type    Optional. Relationship type slug. Null matches all types.
+	 * @param string      $to_type Optional. Target object type. Use 'all' for any type. Default 'post'.
+	 * @return int Number of matching rows.
+	 */
+	public static function count_relations($from_id, $type = null, $to_type = 'post') {
+		global $wpdb;
+		$from_id = absint($from_id);
+		
+		$where = array('from_id = %d');
+		$params = array($from_id);
+		if ($type) {
+			$where[] = 'type = %s';
+			$params[] = $type;
+		}
+		if ($to_type && $to_type !== 'all') {
+			$where[] = 'to_type = %s';
+			$params[] = $to_type;
+		}
+		
+		$query = "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations WHERE " . implode(' AND ', $where);
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		return (int) $wpdb->get_var($wpdb->prepare($query, ...$params));
+	}
+
+	/**
+	 * Count incoming relationships.
+	 *
+	 * @param int         $to_id     Target object ID.
+	 * @param string|null $type      Optional. Relationship type slug. Null matches all types.
+	 * @param string      $from_type Reserved. The query does not filter by source object type.
+	 * @return int Number of matching rows.
+	 */
+	public static function count_related_to($to_id, $type = null, $from_type = 'post') {
+		global $wpdb;
+		$to_id = absint($to_id);
+		
+		$where = array('to_id = %d');
+		$params = array($to_id);
+		if ($type) {
+			$where[] = 'type = %s';
+			$params[] = $type;
+		}
+		
+		$query = "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations WHERE " . implode(' AND ', $where);
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		return (int) $wpdb->get_var($wpdb->prepare($query, ...$params));
+	}
+
+	/**
+	 * Check whether a relationship exists between two objects.
+	 *
+	 * Store the result in the object cache for one hour.
 	 *
 	 * @since 1.0.0
-	 * @since 1.0.10 Added support for user relationships
-	 * @since 1.0.11 Added support for term relationships and caching
+	 * @since 1.0.10 Added support for user relationships.
+	 * @since 1.0.11 Added support for term relationships and caching.
 	 *
-	 * @param int    $from_id  The ID of the source content (post, user, or term)
-	 * @param int    $to_id    The ID of the target content (post, user, or term)
-	 * @param string $type     Type of relationship to check (optional, null for any type)
-	 * @param string $direction Direction of relationship (optional, for future use)
-	 * @param string $to_type  Target type: 'post', 'user', 'term' (default: 'post')
-	 *
-	 * @return bool True if relationship exists, false otherwise
+	 * @param int         $from_id   Source object ID.
+	 * @param int         $to_id     Target object ID.
+	 * @param string|null $type      Optional. Relationship type slug. Null matches all types.
+	 * @param string|null $direction Reserved. Only outgoing relationships are checked.
+	 * @param string      $to_type   Optional. Target object type. Accepts 'post', 'user' or 'term'. Default 'post'.
+	 * @return bool Whether a matching relationship exists.
 	 *
 	 * @example Check if posts are related
 	 * ```php
@@ -1002,51 +1051,10 @@ class NATICORE_API
 	 * }
 	 * ```
 	 *
-	 * @see wp_is_related() Global wrapper function
-	 * @see NATICORE_API::get_related() Get all related items
-	 * @see NATICORE_API::clear_cache() Clear relationship cache
-	 *
-	 * @filter naticore_relation_is_allowed Allow/disallow relationship checks
+	 * @see wp_is_related()
+	 * @see NATICORE_API::get_related()
+	 * @see NATICORE_API::clear_cache()
 	 */
-	public static function count_relations($from_id, $type = null, $to_type = 'post') {
-		global $wpdb;
-		$from_id = absint($from_id);
-		
-		$where = array('from_id = %d');
-		$params = array($from_id);
-		if ($type) {
-			$where[] = 'type = %s';
-			$params[] = $type;
-		}
-		if ($to_type && $to_type !== 'all') {
-			$where[] = 'to_type = %s';
-			$params[] = $to_type;
-		}
-		
-		$query = "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations WHERE " . implode(' AND ', $where);
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		return (int) $wpdb->get_var($wpdb->prepare($query, ...$params));
-	}
-
-	/**
-	 * Count incoming relationships
-	 */
-	public static function count_related_to($to_id, $type = null, $from_type = 'post') {
-		global $wpdb;
-		$to_id = absint($to_id);
-		
-		$where = array('to_id = %d');
-		$params = array($to_id);
-		if ($type) {
-			$where[] = 'type = %s';
-			$params[] = $type;
-		}
-		
-		$query = "SELECT COUNT(*) FROM {$wpdb->prefix}content_relations WHERE " . implode(' AND ', $where);
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		return (int) $wpdb->get_var($wpdb->prepare($query, ...$params));
-	}
-
 	public static function is_related($from_id, $to_id, $type = null, $direction = null, $to_type = 'post')
 	{
 		global $wpdb;

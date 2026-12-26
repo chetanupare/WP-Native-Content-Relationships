@@ -27,8 +27,8 @@ class NATICORE_Cloning {
 	/**
 	 * Clone a post and all its relationships
 	 *
-	 * @param int    $source_id Source post ID.
-	 * @param array  $args      Optional arguments.
+	 * @param int   $source_id Source post ID.
+	 * @param array $args      Optional arguments.
 	 * @return int|WP_Error New post ID or error.
 	 */
 	public static function clone_post( $source_id, $args = array() ) {
@@ -200,8 +200,8 @@ class NATICORE_Cloning {
 	/**
 	 * Add clone button to post row actions
 	 *
-	 * @param array    $actions Post actions.
-	 * @param WP_Post  $post    Post object.
+	 * @param array   $actions Post actions.
+	 * @param WP_Post $post    Post object.
 	 * @return array Modified actions.
 	 */
 	public static function add_clone_action( $actions, $post ) {

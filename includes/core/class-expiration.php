@@ -204,6 +204,7 @@ class NATICORE_Expiration {
 													<span class="nc-badge nc-badge-warning">
 														<?php
 														printf(
+															/* translators: %d: Number of days until the relationship expires. */
 															esc_html( _n( '%d day left', '%d days left', max( 0, (int) $days_left ), 'native-content-relationships' ) ),
 															max( 0, (int) $days_left )
 														);

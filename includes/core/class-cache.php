@@ -39,9 +39,9 @@ class NATICORE_Cache {
 	/**
 	 * Get cached result or compute
 	 *
-	 * @param string $cache_key Cache key.
+	 * @param string   $cache_key Cache key.
 	 * @param callable $callback Function to compute if not cached.
-	 * @param int $ttl Optional TTL override.
+	 * @param int      $ttl Optional TTL override.
 	 * @return mixed
 	 */
 	public static function remember( $cache_key, $callback, $ttl = 0 ) {

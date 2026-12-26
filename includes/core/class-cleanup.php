@@ -67,7 +67,7 @@ class NATICORE_Cleanup
 	/**
 	 * Centralized cleanup for any object type.
 	 * 
-	 * @param int $object_id The ID of the deleted object.
+	 * @param int    $object_id The ID of the deleted object.
 	 * @param string $object_type The type ('post', 'user', 'term').
 	 */
 	private function cleanup_object_relationships($object_id, $object_type)

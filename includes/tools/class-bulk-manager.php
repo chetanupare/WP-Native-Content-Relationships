@@ -194,7 +194,7 @@ class NATICORE_Bulk_Manager {
 					</div>
 
 					<div class="tablenav-pages">
-						<span class="displaying-num"><?php printf( esc_html__( '%s items', 'native-content-relationships' ), number_format_i18n( $total ) ); ?></span>
+						<span class="displaying-num"><?php /* translators: %s: Formatted number of items. */ printf( esc_html__( '%s items', 'native-content-relationships' ), number_format_i18n( $total ) ); ?></span>
 						<?php
 						echo wp_kses(
 							paginate_links(
